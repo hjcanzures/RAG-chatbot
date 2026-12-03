@@ -1,5 +1,6 @@
 """Turns raw HTML / PDF bytes into clean Markdown (headings, paragraphs, lists, tables)."""
 import json
+from collections import Counter
 import posixpath
 import re
 from io import BytesIO
@@ -191,6 +192,34 @@ def _table_md(table):
     lines += ["| " + " | ".join(r) + " |" for r in rows[1:]]
     return "\n".join(lines)
 
+_HEADING_LINE = re.compile(r"^(#{2,6}) (.+)$")
+
+
+def _qualify_headings(blocks, max_depth=3):
+    """Repeated headings (VISION, MISSION, HISTORY...) get their parent heading(s) added,
+    e.g. 'VISION' -> 'INTEGRATED SCHOOL - VISION'. Headings that are already unique stay as they are."""
+    heads, stack = [], []                      # heads: (block index, level, text, ancestor texts)
+    for i, block in enumerate(blocks):
+        m = _HEADING_LINE.match(block) if "\n" not in block else None
+        if not m:
+            continue
+        level, text = len(m.group(1)), m.group(2).strip()
+        while stack and stack[-1][0] >= level:
+            stack.pop()
+        heads.append((i, level, text, [t for _, t in stack]))
+        stack.append((level, text))
+
+    def label(head, depth):
+        anc, text = head[3], head[2]
+        return " - ".join(anc[-depth:] + [text]) if depth else text
+
+    counts = [Counter(label(h, d) for h in heads) for d in range(max_depth + 1)]
+    for head in heads:
+        depth = 0
+        while depth < max_depth and depth < len(head[3]) and counts[depth][label(head, depth)] > 1:
+            depth += 1
+        blocks[head[0]] = "#" * head[1] + " " + label(head, depth)
+    return blocks
 
 def _render(root, title):
     out, buf, state = [], [], {"title_used": False}
@@ -240,7 +269,7 @@ def _render(root, title):
 
     walk(root)
     flush()
-    return "\n\n".join(out)
+    return "\n\n".join(_qualify_headings(out))
 
 
 # ---------------------------------------------------------------- PDF

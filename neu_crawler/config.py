@@ -1,11 +1,11 @@
 """All crawler settings live here. Edit this file to change scope, limits, categories and chunking."""
 from pathlib import Path
 
-# Put a real contact email in the User-Agent so the site admins can reach you.
-USER_AGENT = "NEU-RAG-Crawler/1.0 (student capstone project; contact: YOUR_EMAIL@example.com)"
+USER_AGENT = "NEU-RAG-Crawler/1.0 (student capstone project; contact: mico.panlilio123@gmail.com)"
 
 START_URLS = ["https://neu.edu.ph/main/"]
-ALLOWED_DOMAINS = {"neu.edu.ph"}          # subdomains (x.neu.edu.ph) are allowed automatically
+ALLOWED_DOMAINS = {"neu.edu.ph"}     
+EXCLUDED_HOSTS = {"cdrom.neu.edu.ph", "neuvle.neu.edu.ph"}   # never crawled, even though they are NEU subdomains     # subdomains (x.neu.edu.ph) are allowed automatically
 
 MAX_PAGES = 300                           # overridden by --limit
 REQUEST_DELAY_SECONDS = 1.5               # pause between requests (one request at a time)
@@ -32,7 +32,7 @@ SKIP_EXTENSIONS = {
 }
 SKIP_URL_PARTS = (
     "wp-login", "wp-admin", "/wp-json", "xmlrpc", "logout", "/login", "replytocom=",
-    "/feed", "?s=", "&s=", "/cart", "/checkout",
+    "/feed", "?s=", "&s=", "/cart", "/checkout", "/maintenance",
 )
 
 # Keyword matching is by word PREFIX ("enroll" matches "enrollment").

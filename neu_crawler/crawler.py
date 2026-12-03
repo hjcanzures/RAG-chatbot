@@ -29,7 +29,6 @@ def normalize_url(url):
     ))
     return urlunsplit((scheme, host + port, path, query, ""))
 
-
 def in_scope(url):
     try:
         parts = urlsplit(url)
@@ -38,13 +37,14 @@ def in_scope(url):
         return False
     if parts.scheme not in ("http", "https"):
         return False
+    if host in config.EXCLUDED_HOSTS:
+        return False
     if not any(host == d or host.endswith("." + d) for d in config.ALLOWED_DOMAINS):
         return False
     if posixpath.splitext(parts.path)[1].lower() in config.SKIP_EXTENSIONS:
         return False
     low = url.lower()
     return not any(part in low for part in config.SKIP_URL_PARTS)
-
 
 @dataclass
 class Page:
