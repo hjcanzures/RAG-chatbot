@@ -96,7 +96,7 @@ def lambda_handler(event, context):
             return _response(200, {"answer": FALLBACK})
         prompt = json.dumps({"documents": chunks, "conversation": history, "question": message}, ensure_ascii=False)
         generated = bedrock.invoke_model(
-            modelId=os.environ.get("CHAT_MODEL_ID", "anthropic.claude-sonnet-4-6-v1:0"),
+            modelId=os.environ.get("CHAT_MODEL_ID", "us.anthropic.claude-sonnet-4-6"),
             body=json.dumps({"anthropic_version": "bedrock-2023-05-31", "max_tokens": 512,
                              "system": SYSTEM_PROMPT, "messages": [{"role": "user", "content": prompt}]}),
             contentType="application/json", accept="application/json")

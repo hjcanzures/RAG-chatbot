@@ -24,7 +24,7 @@ VECTOR_BUCKET_NAME = os.environ["VECTOR_BUCKET_NAME"]      # e.g. askneu-vectors
 VECTOR_INDEX_NAME = os.environ["VECTOR_INDEX_NAME"]        # e.g. mock-documents
 
 EMBED_MODEL_ID = os.environ.get("EMBED_MODEL_ID", "cohere.embed-multilingual-v3")
-CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "anthropic.claude-sonnet-4-6-v1:0")
+CHAT_MODEL_ID = os.environ.get("CHAT_MODEL_ID", "us.anthropic.claude-sonnet-4-6")
 
 # How many chunks to retrieve per question. Kept small since each chunk is
 # only ~500 chars -- 5 chunks is plenty of context without bloating the

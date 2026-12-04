@@ -15,11 +15,11 @@ Parameters:
     Default: cohere.embed-multilingual-v3
   ChatModelId:
     Type: String
-    Default: anthropic.claude-sonnet-4-6-v1:0
+    Default: us.anthropic.claude-sonnet-4-6
     Description: Enabled Bedrock model ID or inference profile ID
   ChatFoundationModelId:
     Type: String
-    Default: anthropic.claude-sonnet-4-6-v1:0
+    Default: anthropic.claude-sonnet-4-6
     Description: Underlying foundation model ID for IAM (without a us. or other profile prefix)
   TopK:
     Type: Number
