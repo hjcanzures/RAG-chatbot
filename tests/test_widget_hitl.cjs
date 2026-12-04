@@ -20,13 +20,14 @@ class Element {
   set innerHTML(value) {
     this.html = value;
     if (value.includes('class="neu-launcher"')) {
-      for (const name of ['neu-launcher', 'neu-hint__text', 'neu-panel__close', 'neu-messages', 'neu-input', 'neu-send']) {
+      for (const name of ['neu-launcher', 'neu-hint__text', 'neu-panel__close', 'neu-theme-toggle', 'neu-messages', 'neu-faqs', 'neu-input', 'neu-send']) {
         const element = new Element(); element.className = name; this.appendChild(element);
       }
     }
   }
   get innerHTML() { return this.html; }
   appendChild(child) { child.parent = this; this.children.push(child); return child; }
+  append(...nodes) { for (const node of nodes) { if (typeof node === 'string') this.textContent += node; else this.appendChild(node); } }
   setAttribute(name, value) { this.attributes[name] = value; }
   getAttribute(name) { return this.attributes[name]; }
   addEventListener(name, callback) { (this.listeners[name] ||= []).push(callback); }
