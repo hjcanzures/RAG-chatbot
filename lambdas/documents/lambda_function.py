@@ -73,6 +73,9 @@ def _delete_document(event):
         )
 
     s3.delete_object(Bucket=RAW_BUCKET_NAME, Key=key)
+    # Read by lambdas/admin_reports for the admin panel's audit log.
+    print("AUDIT " + json.dumps({"action": "delete", "key": key,
+                                 "vectorsDeleted": len(vector_keys)}))
 
     return _response(200, {
         "message": "Deleted",

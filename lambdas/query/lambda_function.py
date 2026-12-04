@@ -54,6 +54,26 @@ CACHE_CANDIDATES = 3  # cache entries checked per lookup (skips expired/stale on
 # when this is "1". Leave it off normally; switch it on briefly to debug.
 LOG_CONTENT = os.environ.get("LOG_CONTENT", "0") == "1"
 
+# Documents whose file name matches this pattern hold placeholder data (mock
+# names, rooms, emails, fees). Their passages are labelled for Claude so the
+# answer says the details are sample data. Set to an empty value to turn off
+# once the real university documents replace the mock ones.
+SAMPLE_DATA_PATTERN = os.environ.get("SAMPLE_DATA_PATTERN", "mock")
+SAMPLE_DATA_RE = re.compile(SAMPLE_DATA_PATTERN, re.I) if SAMPLE_DATA_PATTERN else None
+SAMPLE_DATA_LABEL = "[SAMPLE DATA]"
+
+# Stored with each cached answer; a cached answer is only served when this
+# matches. Bump it whenever SYSTEM_PROMPT or answer labelling changes, so old
+# answers written under the previous rules are regenerated instead of reused.
+ANSWER_RULES_VERSION = "2026-12-04-sample-data"
+
+# Questions Neubie could not answer are logged as one "UNANSWERED {json}" line
+# for the admin panel's unanswered-questions report. Set to "0" to log only the
+# reason without the question text. Questions blocked for personal information
+# are never logged with their text.
+LOG_UNANSWERED_QUESTIONS = os.environ.get("LOG_UNANSWERED_QUESTIONS", "1") == "1"
+MAX_LOGGED_QUESTION_CHARS = 300
+
 # Conversation history sent by the widget (server-side caps).
 MAX_HISTORY_MESSAGES = int(os.environ.get("MAX_HISTORY_MESSAGES", "6"))
 MAX_HISTORY_CHARS = int(os.environ.get("MAX_HISTORY_CHARS", "1000"))
@@ -63,6 +83,19 @@ FALLBACK_MESSAGE = (
     "Sorry, I couldn't find a reliable answer to that. "
     "Please contact the relevant NEU office directly."
 )
+
+
+def _log_unanswered(reason, question, policies=(), labels=None):
+    """One structured line per unanswered question, read by lambdas/admin_reports.
+    labels names what blocked (e.g. the denied topic), to spot over-blocking."""
+    entry = {"reason": reason}
+    if policies:
+        entry["policies"] = sorted(policies)
+    if labels:
+        entry["blockedBy"] = labels
+    if LOG_UNANSWERED_QUESTIONS and question and "sensitiveInformationPolicy" not in policies:
+        entry["question"] = question[:MAX_LOGGED_QUESTION_CHARS]
+    print("UNANSWERED " + json.dumps(entry, ensure_ascii=False))
 
 
 def _log(label, value):
@@ -214,6 +247,21 @@ SYSTEM_PROMPT = (
     "- Use light formatting: short paragraphs or simple lists when helpful. "
     "Do not use headings, tables, or horizontal rules. Use at most one emoji, "
     "and only when appropriate.\n"
+    "\n"
+    "SAMPLE DATA:\n"
+    "- Some context passages start with [SAMPLE DATA]. They come from "
+    "placeholder documents used while the system is being tested, so their "
+    "names, offices, buildings, rooms, email addresses, phone numbers, fees, "
+    "and dates are not confirmed NEU information.\n"
+    "- If your answer uses any specific detail from a [SAMPLE DATA] passage, "
+    "still give the answer, then end with one short sentence saying these "
+    "details are sample data for this demo and should be confirmed with NEU. "
+    "Write that sentence in the student's language.\n"
+    "- Add the note once per answer, not after every detail. Do not add it "
+    "when you use no detail from a [SAMPLE DATA] passage, and do not add it "
+    "to clarifying questions.\n"
+    "- Never show the [SAMPLE DATA] label itself or mention documents or "
+    "passages when giving the note.\n"
     "\n"
     "SAFETY AND PRIVACY:\n"
     "- Do not disclose private personal information, passwords, credentials, "
@@ -555,6 +603,21 @@ def _select_matches(result_lists):
 # ---------------------------------------------------------------------------
 # Answer cache
 # ---------------------------------------------------------------------------
+def _is_sample_data(metadata):
+    """True if the chunk comes from a placeholder (mock) document."""
+    if not SAMPLE_DATA_RE:
+        return False
+    return bool(SAMPLE_DATA_RE.search(metadata.get("source_document", "") or ""))
+
+
+def _context_passage(metadata):
+    """Chunk text as shown to Claude, labelled when it is sample data."""
+    text = metadata.get("source_text", "")
+    if text and _is_sample_data(metadata):
+        return f"{SAMPLE_DATA_LABEL} {text}"
+    return text
+
+
 def _chunk_fingerprint(matches, n=None):
     """Top-n chunk keys + a hash of each chunk's text. Must stay the same recipe
     as fingerprint() in evaluation/cache_threshold_test.py."""
@@ -604,6 +667,8 @@ def _cache_lookup(question_vector, matches):
             continue  # expired
         if md.get("fingerprint") != fingerprint:
             continue  # retrieved chunks differ or documents changed
+        if md.get("rules_version") != ANSWER_RULES_VERSION:
+            continue  # written under older answer rules (e.g. no sample-data note)
         if md.get("answer"):
             print(f"CACHE HIT: distance={round(distance, 3)}")
             return md["answer"]
@@ -627,6 +692,7 @@ def _cache_store(question, question_vector, matches, answer):
                 "metadata": {
                     "answer": answer,
                     "fingerprint": fingerprint,
+                    "rules_version": ANSWER_RULES_VERSION,
                     "created_at": int(time.time()),
                 },
             }],
@@ -638,6 +704,7 @@ def _cache_store(question, question_vector, matches, answer):
 
 
 def _no_results_response(question):
+    _log_unanswered("no_results", question)
     return _response(200, {
         "answer": _natural_fallback({"no_results"}, question=question),
         "fallback": True,
@@ -721,7 +788,10 @@ def _handle(event):
     if not chunks:
         return _no_results_response(question)
 
-    context_block = "\n\n---\n\n".join(chunks)
+    # Claude sees sample-data passages labelled; the grounding check below
+    # still uses the plain chunk text.
+    passages = [_context_passage(m["metadata"]) for m in matches if m.get("metadata")]
+    context_block = "\n\n---\n\n".join(p for p in passages if p)
 
     # Step 4: generation.
     answer = _generate_answer(question, context_block, history)
@@ -736,6 +806,8 @@ def _handle(event):
     final_answer, blocked, policies = _check_output(answer, chunks, retrieval_query, skip_grounding=skip_grounding)
     if blocked:
         print(f"OUTPUT BLOCKED by guardrail: {sorted(policies)}")
+        reason = "not_grounded" if "contextualGroundingPolicy" in policies else "blocked_answer"
+        _log_unanswered(reason, question, policies)
         payload = {"answer": final_answer, "blocked": True}
         if "contextualGroundingPolicy" in policies:
             payload["needsSupport"] = True  # could not be verified: point to a human
@@ -902,7 +974,9 @@ def _check_input(user_query):
     if r["action"] != "GUARDRAIL_INTERVENED":
         return None, user_query, rude
 
-    if _blocking_policies(r):
+    policies = _blocking_policies(r)
+    if policies:
+        _log_unanswered("blocked_question", user_query, policies, _blocking_labels(r))
         return _intervention_message(r), None, rude
 
     # Masking only (e.g. a phone number): continue with the masked text.
