@@ -61,8 +61,8 @@ Use stack name `neubie-api`. Set these parameters in the guided prompts:
 | `VectorIndexName` | Your existing vector index name |
 | `AllowedOrigin` | `http://localhost:8000` for the local defense demo, or the exact hosted website origin |
 | `EmbedModelId` | `cohere.embed-multilingual-v3` (must match ingestion embeddings) |
-| `ChatModelId` | Enabled model ID, or inference profile ID such as `us.anthropic.claude-sonnet-4-6-v1:0` |
-| `ChatFoundationModelId` | Underlying model ID without the inference profile prefix: `anthropic.claude-sonnet-4-6-v1:0` |
+| `ChatModelId` | Enabled model ID, or inference profile ID such as `us.anthropic.claude-sonnet-4-6` |
+| `ChatFoundationModelId` | Underlying model ID without the inference profile prefix: `anthropic.claude-sonnet-4-6` |
 | `TopK` | `5` |
 
 Allow SAM to create IAM resources and the public chat route. The role can query

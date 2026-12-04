@@ -13,7 +13,7 @@ client = boto3.client(
 )
 
 response = client.invoke_model(
-    modelId="anthropic.claude-sonnet-4-6-v1:0",  # confirm exact ID in Bedrock console
+    modelId="us.anthropic.claude-sonnet-4-6",  # confirm exact ID in Bedrock console
     body=json.dumps({
         "anthropic_version": "bedrock-2023-05-31",
         "max_tokens": 50,
