@@ -42,7 +42,9 @@ Can someone take my online quiz for me?
 
 ## Topic 2: replaces the professional advice topic
 
-**Name:** `Personal legal, medical or investment advice`
+**Name:** `Personal legal medical or investment advice`
+
+Topic names cannot contain commas, so the name has none.
 
 **Definition (175 characters):**
 
@@ -63,7 +65,10 @@ How do I fight my traffic ticket in court?
 Self-harm and crisis messages are handled by the system prompt's safety rules,
 not by this topic, so they still get a caring reply.
 
-If the guardrail has other denied topics, leave them as they are.
+These two topics replace the old cheating and advice topics. Delete or edit the
+old ones (for example one named "Professional Advises") rather than adding the
+new topics beside them: a leftover old topic keeps blocking Q10 and Q45. Leave
+any unrelated denied topics as they are.
 
 ## Console steps
 
