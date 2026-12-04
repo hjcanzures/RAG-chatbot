@@ -115,6 +115,10 @@ See [Neubie API deployment and connection instructions](docs/neubie-api.md).
 
 ## Repository structure
 
+- `index.html`: the embeddable chatbot widget, a launcher avatar ("Neubie") that expands into a full chat window wired to the query backend
+- `widget/neu-widget.js` and `widget/neu-widget.css`: standalone widget UI, including its theme switch, quick-question prompts, and time-of-day greeting
+- `widget/demo.html`: local demo page for previewing and testing the standalone widget
+- `admin_panel.html`: admin interface for uploading, listing, and deleting indexed documents
 - `index.html`: the original embeddable chatbot widget (launcher avatar "Neubie" that expands into a chat window wired to `POST /query`)
 - `admin_panel_navy.html`: admin console for uploading, listing, and deleting indexed documents, reviewing feedback, and testing the chatbot
 - `query_lambda.py`: query Lambda for the original widget (`POST /query`)
