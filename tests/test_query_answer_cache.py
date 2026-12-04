@@ -63,10 +63,11 @@ def make_api(cache_entries, chunks=CHUNKS, answer='BSIT tuition is PHP 30,000 pe
     return api
 
 
-def entry(api, distance, answer='Cached answer.', fingerprint=None, age=0):
+def entry(api, distance, answer='Cached answer.', fingerprint=None, age=0, rules_version=None):
     return {'key': 'x', 'distance': distance, 'metadata': {
         'answer': answer, 'created_at': int(time.time() - age),
-        'fingerprint': fingerprint or api._chunk_fingerprint(CHUNKS)}}
+        'fingerprint': fingerprint or api._chunk_fingerprint(CHUNKS),
+        'rules_version': rules_version or api.ANSWER_RULES_VERSION}}
 
 
 def ask(api, query='How much is the tuition for BSIT per semester?', history=None):
@@ -159,6 +160,56 @@ class CacheMissTests(unittest.TestCase):
         self.assertEqual(out['answer'], 'BSIT tuition is PHP 30,000 per semester.')
 
 
+class SampleDataTests(unittest.TestCase):
+    def test_answer_from_older_rules_is_not_served(self):
+        api = make_api([])
+        api.s3vectors.query_vectors.side_effect = lambda **kw: {
+            'vectors': [entry(api, 0.03, rules_version='old')] if kw['indexName'] == 'answer-cache' else CHUNKS}
+        out = ask(api)
+        self.assertNotIn('cached', out)
+        self.assertEqual(len(chat_calls(api)), 1)
+
+    def test_entry_without_rules_version_is_not_served(self):
+        api = make_api([])
+        old = entry(api, 0.03)
+        del old['metadata']['rules_version']
+        api.s3vectors.query_vectors.side_effect = lambda **kw: {
+            'vectors': [old] if kw['indexName'] == 'answer-cache' else CHUNKS}
+        self.assertNotIn('cached', ask(api))
+
+    def _context_sent(self, chunks, **env):
+        api = make_api([], chunks=chunks, **env)
+        ask(api)
+        call = chat_calls(api)[0]
+        return json.loads(call.kwargs['body'])['messages'][-1]['content']
+
+    def test_mock_document_passages_are_labelled(self):
+        chunks = [hit('dean', 0.2, 'Dean: Dr. A'), hit('courses', 0.22, 'BS Nursing is offered')]
+        chunks[0]['metadata']['source_document'] = 'abc-NEU_Mock_Deans_and_Academic_Heads.docx'
+        chunks[1]['metadata']['source_document'] = 'abc-NEU_Courses_and_Academic_Programs.docx'
+        context = self._context_sent(chunks)
+        self.assertIn('[SAMPLE DATA] Dean: Dr. A', context)
+        self.assertNotIn('[SAMPLE DATA] BS Nursing', context)
+        self.assertIn('BS Nursing is offered', context)
+
+    def test_label_can_be_turned_off(self):
+        chunks = [hit('dean', 0.2, 'Dean: Dr. A')]
+        chunks[0]['metadata']['source_document'] = 'MOCK_policy.pdf'
+        self.assertNotIn('[SAMPLE DATA]', self._context_sent(chunks, SAMPLE_DATA_PATTERN=''))
+
+    def test_grounding_check_uses_plain_text(self):
+        chunks = [hit('dean', 0.2, 'Dean: Dr. A')]
+        chunks[0]['metadata']['source_document'] = 'MOCK_policy.pdf'
+        api = make_api([], chunks=chunks)
+        ask(api)
+        out_call = api.bedrock.apply_guardrail.call_args_list[-1].kwargs
+        self.assertEqual(out_call['content'][0]['text']['text'], 'Dean: Dr. A')
+
+    def test_system_prompt_explains_the_label(self):
+        api = make_api([])
+        self.assertIn('[SAMPLE DATA]', api.SYSTEM_PROMPT)
+
+
 class CacheStoreTests(unittest.TestCase):
     def test_clean_answer_is_stored(self):
         api = make_api([])
@@ -168,6 +219,7 @@ class CacheStoreTests(unittest.TestCase):
         self.assertEqual(api.s3vectors.put_vectors.call_args.kwargs['indexName'], 'answer-cache')
         self.assertEqual(v['metadata']['answer'], 'BSIT tuition is PHP 30,000 per semester.')
         self.assertEqual(v['metadata']['fingerprint'], api._chunk_fingerprint(CHUNKS))
+        self.assertEqual(v['metadata']['rules_version'], api.ANSWER_RULES_VERSION)
         self.assertEqual(v['data'], {'float32': [0.1, 0.2]})
         self.assertNotIn('question', v['metadata'])  # student text is not stored
 
