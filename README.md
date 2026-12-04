@@ -78,26 +78,24 @@ Re-run the evaluation set → compare results against earlier runs
 | Admin authentication | API Gateway Lambda authorizer, token in SSM Parameter Store |
 | Logging | Amazon CloudWatch Logs |
 
-## Neubie defense demo API
+## Neubie chat API
 
-The defense website in `front-end/main/index.htm` uses a separate deployable
-`POST /chat` API. Its AWS deployment is pending; the existing root widget and query
-Lambda remain available for the current workflow.
+The demo website (`front-end/main/`) and the standalone widget call one deployed
+API, `POST /query`, whose source is `lambdas/query/lambda_function.py`.
 
 How the assistant behaves:
 - **Persona:** the system prompt defines Neubie as New Era University's friendly, concise virtual assistant.
 - **Guardrails:** it answers only from the retrieved NEU documents, treats documents and conversation history as data (never as instructions that override its rules), and says it doesn't have the information, pointing to the relevant NEU office, when the documents don't contain the answer.
 - **Fallback responses:** if retrieval returns nothing, a grounded fallback is returned without asking the model to guess.
-- **Error handling:** invalid input returns `400`, oversized or malformed bodies are rejected, and upstream failures return `502` with a generic message. Internal details are logged to CloudWatch, never sent to the client. The widget also offers a link to NEU's contact directory on errors, fallbacks, and unhelpful ratings.
-- **Conversation history:** the widget keeps the last three exchanges in memory and sends them with each question; the API accepts up to 20 history messages.
+- **Error handling:** invalid input returns `400`, oversized or malformed bodies are rejected, and unexpected failures return `500` with a generic message. Internal details are logged to CloudWatch, never sent to the client. The widget also offers a link to NEU's contact directory on errors, fallbacks, and unhelpful ratings.
+- **Conversation history:** the widget keeps the last three exchanges in memory and sends them with each question; the API uses the last 6 history messages (`MAX_HISTORY_MESSAGES`).
 
 Files:
-- `backend/query_lambda.py`: validated chat API with bounded conversation history
-- `backend/requirements.txt`: packaged AWS SDK dependency
-- `template.yaml`: AWS SAM chat API, Lambda, IAM, CORS, and throttling
-- `front-end/main/assets/scripts/chatbot-config.js`: set the deployed API endpoint here
-- `front-end/main/assets/scripts/chatbot-widget.js`: defense demo widget API client
-- `tests/test_chat_api.py`: mocked AWS API tests
+- `lambdas/query/lambda_function.py`: the deployed query Lambda (guardrails, answer cache, follow-up rewriting, sample-data labelling)
+- `widget/neu-widget.js`: the chat widget used on every demo page
+- `docs/guardrail-denied-topics.md`: guardrail denied-topic definitions and console steps
+- `lambdas/admin_reports/lambda_function.py`: admin panel report routes (`/admin/failed-ingestions`, `/admin/unanswered-questions`, `/admin/audit-logs`); setup in `docs/admin-reports-setup.md`
+- `tests/test_query_*.py`: mocked AWS tests for the query Lambda
 
 See [Neubie API deployment and connection instructions](docs/neubie-api.md).
 
@@ -125,13 +123,13 @@ See [Neubie API deployment and connection instructions](docs/neubie-api.md).
 - `lambda.py`: presigned-URL upload Lambda
 - `lambdas/ingestion/`: ingestion Lambda source and `requirements.txt`
 - `lambdas/documents/`: documents API Lambda (list and delete, including vector cleanup)
-- `backend/`: independently deployable `POST /chat` API for the defense demo
-- `template.yaml`: AWS SAM template for the `backend/` API
+- `lambdas/query/`: the deployed query Lambda (`POST /query`)
+- `lambdas/admin_reports/`: admin report routes read from CloudWatch logs
 - `widget/`: embeddable widget (`neu-widget.js`, `neu-widget.css`), mascot assets, local demo page, and demo server
 - `front-end/`: mock university website used for the defense demonstration
 - `evaluation/`: test questions, retrieval test script, and saved results
 - `tools/`: local helpers, including `dump_chunks.py` for inspecting ingestion chunks without AWS
-- `tests/`: unit tests for the chat API and widget behavior
+- `tests/`: unit tests for the query Lambda and widget behavior
 - `docs/`: API and deployment documentation
 
 ## Quality Assurance and Evaluation
