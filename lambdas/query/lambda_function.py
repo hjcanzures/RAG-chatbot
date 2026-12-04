@@ -1,7 +1,10 @@
 import concurrent.futures
+import hashlib
+import itertools
 import json
 import os
 import re
+import time
 import traceback
 
 import boto3
@@ -32,6 +35,20 @@ FETCH_K = int(os.environ.get("FETCH_K", "30"))
 MAX_DISTANCE = float(os.environ.get("MAX_DISTANCE", "0.6"))
 RELATIVE_MARGIN = float(os.environ.get("RELATIVE_MARGIN", "0.12"))
 MAX_PER_TABLE = int(os.environ.get("MAX_PER_TABLE", "2"))
+
+# Answer cache: a second S3 Vectors index (same bucket) holding past answers.
+# Only first-turn questions (no chat history) use it. A cached answer is served
+# only if the new question is within CACHE_MAX_DISTANCE of the cached one AND
+# retrieval returns the same top CACHE_FP_TOP_N chunks with the same text, so an
+# edited document stops matching its old answers. 0.05 is the largest value with
+# zero false hits and a 0.03 safety margin in evaluation/cache_threshold_test.py;
+# re-run that test before raising it. Leave CACHE_INDEX_NAME empty to disable.
+CACHE_INDEX_NAME = os.environ.get("CACHE_INDEX_NAME", "")
+CACHE_ENABLED = os.environ.get("CACHE_ENABLED", "1") == "1" and bool(CACHE_INDEX_NAME)
+CACHE_MAX_DISTANCE = float(os.environ.get("CACHE_MAX_DISTANCE", "0.05"))
+CACHE_FP_TOP_N = int(os.environ.get("CACHE_FP_TOP_N", "2"))
+CACHE_TTL_SECONDS = int(float(os.environ.get("CACHE_TTL_DAYS", "7")) * 86400)
+CACHE_CANDIDATES = 3  # cache entries checked per lookup (skips expired/stale ones)
 
 # Student questions, answers and retrieved text are only written to the logs
 # when this is "1". Leave it off normally; switch it on briefly to debug.
@@ -474,9 +491,11 @@ def _build_retrieval_query(question, history):
 # ---------------------------------------------------------------------------
 # Retrieval
 # ---------------------------------------------------------------------------
-def _search_vectors(query):
-    """Fetch the FETCH_K nearest chunks for one query (no filtering yet)."""
-    query_vector = _embed_query(query)
+def _search_vectors(query, query_vector=None):
+    """Fetch the FETCH_K nearest chunks for one query (no filtering yet).
+    Pass query_vector to reuse an embedding already computed for the cache."""
+    if query_vector is None:
+        query_vector = _embed_query(query)
 
     results = s3vectors.query_vectors(
         vectorBucketName=VECTOR_BUCKET_NAME,
@@ -490,18 +509,6 @@ def _search_vectors(query):
     _log("SEARCHED", query)
     print(f"DISTANCES: {[round(m.get('distance', 1), 3) for m in results[:10]]}")
     return results
-
-
-def _merge_results(result_lists):
-    """Combine results from several queries: one entry per chunk, best distance
-    wins, nearest first."""
-    best = {}
-    for results in result_lists:
-        for m in results:
-            key = m.get("key")
-            if key not in best or m.get("distance", 1) < best[key].get("distance", 1):
-                best[key] = m
-    return sorted(best.values(), key=lambda m: m.get("distance", 1))
 
 
 def _diversify(results, limit):
@@ -521,16 +528,113 @@ def _diversify(results, limit):
     return picked
 
 
-def _select_matches(results):
-    """Gate on the BEST match, then keep close neighbours, then cap table rows."""
-    if not results:
-        return []
-    best = results[0].get("distance", 1)
-    print(f"RETRIEVAL: candidates={len(results)} best={round(best, 3)} (limit {MAX_DISTANCE})")
-    if best > MAX_DISTANCE:
-        return []
-    close = [m for m in results if m.get("distance", 1) <= best + RELATIVE_MARGIN]
-    return _diversify(close, TOP_K)
+def _select_matches(result_lists):
+    """Gate and narrow EACH query's results on its own best match, then
+    interleave them (original question first) so a drifted rewrite whose
+    chunks are closer cannot push the original question's chunks out."""
+    kept = []
+    for results in result_lists:
+        results = sorted(results, key=lambda m: m.get("distance", 1))
+        if not results:
+            continue
+        best = results[0].get("distance", 1)
+        print(f"RETRIEVAL: candidates={len(results)} best={round(best, 3)} (limit {MAX_DISTANCE})")
+        if best > MAX_DISTANCE:
+            continue
+        kept.append([m for m in results if m.get("distance", 1) <= best + RELATIVE_MARGIN])
+
+    merged, seen = [], set()
+    for group in itertools.zip_longest(*kept):
+        for m in group:
+            if m is not None and m.get("key") not in seen:
+                seen.add(m.get("key"))
+                merged.append(m)
+    return _diversify(merged, TOP_K)
+
+
+# ---------------------------------------------------------------------------
+# Answer cache
+# ---------------------------------------------------------------------------
+def _chunk_fingerprint(matches, n=None):
+    """Top-n chunk keys + a hash of each chunk's text. Must stay the same recipe
+    as fingerprint() in evaluation/cache_threshold_test.py."""
+    n = CACHE_FP_TOP_N if n is None else n
+    if not matches:
+        return None
+    parts = []
+    for m in matches[:n]:
+        text = (m.get("metadata") or {}).get("source_text", "")
+        parts.append(f"{m['key']}:{hashlib.sha256(text.encode()).hexdigest()[:12]}")
+    return hashlib.sha256("|".join(sorted(parts)).encode()).hexdigest()
+
+
+def _cache_key(question):
+    """One entry per normalised question; asking again overwrites it."""
+    normalised = " ".join(re.sub(r"[^\w\s]", " ", question.lower()).split())
+    return hashlib.sha256(normalised.encode()).hexdigest()[:32]
+
+
+def _cache_lookup(question_vector, matches):
+    """Return a cached answer, or None. Never raises: a cache problem only
+    costs a normal model call."""
+    fingerprint = _chunk_fingerprint(matches)
+    if not fingerprint:
+        return None
+    try:
+        candidates = s3vectors.query_vectors(
+            vectorBucketName=VECTOR_BUCKET_NAME,
+            indexName=CACHE_INDEX_NAME,
+            topK=CACHE_CANDIDATES,
+            queryVector={"float32": question_vector},
+            returnMetadata=True,
+            returnDistance=True,
+        )["vectors"]
+    except Exception:
+        print("CACHE LOOKUP FAILED; answering normally")
+        traceback.print_exc()
+        return None
+
+    now = time.time()
+    for c in sorted(candidates, key=lambda c: c.get("distance", 1)):
+        distance = c.get("distance", 1)
+        if distance > CACHE_MAX_DISTANCE:
+            break
+        md = c.get("metadata") or {}
+        if now - float(md.get("created_at", 0)) > CACHE_TTL_SECONDS:
+            continue  # expired
+        if md.get("fingerprint") != fingerprint:
+            continue  # retrieved chunks differ or documents changed
+        if md.get("answer"):
+            print(f"CACHE HIT: distance={round(distance, 3)}")
+            return md["answer"]
+    best = round(candidates[0].get("distance", 1), 3) if candidates else None
+    print(f"CACHE MISS: nearest={best} (limit {CACHE_MAX_DISTANCE})")
+    return None
+
+
+def _cache_store(question, question_vector, matches, answer):
+    """Save a verified answer. Never raises."""
+    fingerprint = _chunk_fingerprint(matches)
+    if not fingerprint:
+        return
+    try:
+        s3vectors.put_vectors(
+            vectorBucketName=VECTOR_BUCKET_NAME,
+            indexName=CACHE_INDEX_NAME,
+            vectors=[{
+                "key": _cache_key(question),
+                "data": {"float32": question_vector},
+                "metadata": {
+                    "answer": answer,
+                    "fingerprint": fingerprint,
+                    "created_at": int(time.time()),
+                },
+            }],
+        )
+        print("CACHE STORED")
+    except Exception:
+        print("CACHE STORE FAILED")
+        traceback.print_exc()
 
 
 def _no_results_response(question):
@@ -569,10 +673,17 @@ def _handle(event):
         return _response(200, {"answer": reply})
 
     # Guardrail check on the input. Blocked questions never reach embedding or the main answer step.
+    original_question = question
     blocked_message, question, rude = _check_input(question)
     if blocked_message:
         print("INPUT BLOCKED by guardrail")
         return _response(200, {"answer": blocked_message, "blocked": True})
+
+    # The cache is only for standalone first-turn questions. Follow-ups depend
+    # on the chat, masked questions contained personal info, and replies to
+    # rude messages are not normal answers.
+    use_cache = CACHE_ENABLED and not history and not rude and question == original_question
+    question_vector = _embed_query(question) if use_cache else None
 
     # Step 1: build a standalone retrieval query (only differs when there is history).
     retrieval_query = _build_retrieval_query(question, history)
@@ -584,13 +695,21 @@ def _handle(event):
     queries = [question]
     if retrieval_query.strip() and retrieval_query.strip() != question.strip():
         queries.append(retrieval_query)
+    vectors = [question_vector] + [None] * (len(queries) - 1)
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(queries)) as pool:
-        result_lists = list(pool.map(_search_vectors, queries))
-    matches = _select_matches(_merge_results(result_lists))
+        result_lists = list(pool.map(_search_vectors, queries, vectors))
+    matches = _select_matches(result_lists)
 
     # Do not generate a factual answer without retrieved evidence.
     if not matches:
         return _no_results_response(question)
+
+    # A cached answer already passed the output guardrail against these same
+    # chunks, so it skips generation and the output check.
+    if use_cache:
+        cached = _cache_lookup(question_vector, matches)
+        if cached:
+            return _response(200, {"answer": cached, "cached": True})
 
     # Step 3: build context from retrieved chunks.
     chunks = [
@@ -612,7 +731,9 @@ def _handle(event):
     # since a calm reply to an insult can't be grounded in NEU documents, and
     # for short clarifying questions, which have nothing to ground.
     skip_grounding = rude or _is_clarifying(answer)
-    final_answer, blocked, policies = _check_output(answer, chunks, question, skip_grounding=skip_grounding)
+    # Ground against the standalone query: a bare follow-up like 'saan yan'
+    # scores as irrelevant to a correct answer and gets blocked.
+    final_answer, blocked, policies = _check_output(answer, chunks, retrieval_query, skip_grounding=skip_grounding)
     if blocked:
         print(f"OUTPUT BLOCKED by guardrail: {sorted(policies)}")
         payload = {"answer": final_answer, "blocked": True}
@@ -631,6 +752,11 @@ def _handle(event):
             if name not in best or (dist is not None and dist < best[name]):
                 best[name] = dist
         print(f"SOURCES: {best}")
+
+    # Cache only clean answers: not clarifying questions, and not answers the
+    # output guardrail masked.
+    if use_cache and final_answer == answer and not _is_clarifying(answer):
+        _cache_store(question, question_vector, matches, final_answer)
 
     _log("ANSWER", final_answer)
     return _response(200, {"answer": final_answer})

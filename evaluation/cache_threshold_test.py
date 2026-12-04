@@ -60,7 +60,7 @@ def cosine_distance(a, b):
 
 
 def fingerprint(matches, n):
-    """Same recipe as the planned cache: top-n chunk keys + hash of chunk text."""
+    """Same recipe as _chunk_fingerprint in the query Lambda: top-n chunk keys + hash of chunk text."""
     if not matches:
         return None
     parts = []
@@ -81,7 +81,7 @@ def analyse(module, question):
         returnMetadata=True,
         returnDistance=True,
     )["vectors"]
-    matches = module._select_matches(module._merge_results([results]))
+    matches = module._select_matches([results])
     return {"vec": vec, "matches": matches}
 
 
