@@ -54,7 +54,7 @@ Resources:
     Properties:
       CodeUri: backend/
       Handler: query_lambda.lambda_handler
-      Runtime: python3.12
+      Runtime: python3.14
       MemorySize: 256
       Timeout: 28
       Environment:
