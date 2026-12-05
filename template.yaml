@@ -1,0 +1,821 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Neubie (Ask NEU) RAG chatbot - complete production stack: document storage,
+  S3 Vectors indexes, Bedrock guardrail, Lambdas, HTTP API with admin
+  authorizer and throttling, feedback table, static hosting for the widget and
+  admin panel, logs, alarms and a cost budget. See docs/deployment.md.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: "Required" }
+        Parameters: [Stage, AdminTokenParameterName, AlertEmail]
+      - Label: { default: "Access" }
+        Parameters: [ExtraAllowedOrigins]
+      - Label: { default: "Models and guardrail" }
+        Parameters: [ChatModelId, EmbedModelId, ExistingGuardrailId, ExistingGuardrailVersion]
+      - Label: { default: "Answer behaviour" }
+        Parameters: [SampleDataPattern, CacheEnabled, LogContent, LogUnansweredQuestions]
+      - Label: { default: "Limits and cost" }
+        Parameters: [QueryRateLimit, QueryBurstLimit, MonthlyBudgetUsd, LogRetentionDays, FeedbackRetentionDays]
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+    AllowedPattern: "^[a-z][a-z0-9-]{1,15}$"
+    Description: Short environment name used in resource names (e.g. prod, staging).
+  AdminTokenParameterName:
+    Type: String
+    Default: /neubie/prod/admin-token
+    AllowedPattern: "^/[A-Za-z0-9_./-]+$"
+    Description: >
+      SSM Parameter Store SecureString holding the admin token (at least 24
+      characters). Create it BEFORE deploying; see docs/deployment.md.
+  AlertEmail:
+    Type: String
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+    Description: Address that receives error alarms and budget warnings (confirm the SNS e-mail).
+  ExtraAllowedOrigins:
+    Type: String
+    Default: ""
+    Description: >
+      Comma-separated extra https:// origins allowed to call the API from a
+      browser, e.g. the university website that embeds the widget
+      (https://neu.edu.ph). The stack's own CloudFront site is always allowed.
+  ChatModelId:
+    Type: String
+    Default: us.anthropic.claude-sonnet-4-6
+    Description: Bedrock inference profile (or model ID) used to write answers.
+  EmbedModelId:
+    Type: String
+    Default: cohere.embed-multilingual-v3
+    Description: Bedrock embedding model (must produce 1024-dimension vectors).
+  ExistingGuardrailId:
+    Type: String
+    Default: ""
+    Description: Leave empty to create a guardrail with this stack. Set to reuse a tested one.
+  ExistingGuardrailVersion:
+    Type: String
+    Default: ""
+    Description: Version of ExistingGuardrailId (a number, not DRAFT). Ignored when creating one.
+  SampleDataPattern:
+    Type: String
+    Default: mock
+    Description: >
+      File names matching this pattern are labelled as sample data in answers.
+      Set to an empty value once only real NEU documents are uploaded.
+  CacheEnabled:
+    Type: String
+    Default: "1"
+    AllowedValues: ["0", "1"]
+  LogContent:
+    Type: String
+    Default: "0"
+    AllowedValues: ["0", "1"]
+    Description: Keep 0 in production. 1 writes student questions and answers to CloudWatch.
+  LogUnansweredQuestions:
+    Type: String
+    Default: "1"
+    AllowedValues: ["0", "1"]
+    Description: 1 shows unanswered question text (masked, max 300 chars) in the admin report.
+  QueryRateLimit:
+    Type: Number
+    Default: 3
+    MinValue: 1
+    Description: Steady POST /query requests per second for the whole API. Keep it within your Bedrock quota.
+  QueryBurstLimit:
+    Type: Number
+    Default: 10
+    MinValue: 1
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 50
+    MinValue: 1
+    Description: Monthly AWS cost budget; alerts at 80% actual and 100% forecast.
+  LogRetentionDays:
+    Type: Number
+    Default: 90
+    AllowedValues: [30, 60, 90, 120, 180, 365]
+    Description: Also limits how far back the admin reports can look.
+  FeedbackRetentionDays:
+    Type: Number
+    Default: 180
+    MinValue: 1
+
+Conditions:
+  CreateGuardrail: !Equals [!Ref ExistingGuardrailId, ""]
+  HasExtraOrigins: !Not [!Equals [!Ref ExtraAllowedOrigins, ""]]
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: 256
+    Timeout: 15
+    Tags:
+      app: neubie
+      stage: !Ref Stage
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # Storage
+  # ---------------------------------------------------------------------------
+  RawDocumentBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "neubie-${Stage}-documents-${AWS::AccountId}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [PUT]
+            AllowedHeaders: ["Content-Type", "Content-Length"]
+            AllowedOrigins: !If
+              - HasExtraOrigins
+              - !Split [",", !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"]
+              - [!Sub "https://${SiteDistribution.DomainName}"]
+            MaxAge: 3000
+
+  RawDocumentBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref RawDocumentBucket
+      PolicyDocument:
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt RawDocumentBucket.Arn
+              - !Sub "${RawDocumentBucket.Arn}/*"
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  VectorBucket:
+    Type: AWS::S3Vectors::VectorBucket
+    Properties:
+      VectorBucketName: !Sub "neubie-${Stage}-vectors-${AWS::AccountId}"
+
+  DocumentIndex:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketArn: !GetAtt VectorBucket.VectorBucketArn
+      IndexName: neubie-documents
+      DataType: float32
+      Dimension: 1024
+      DistanceMetric: cosine
+      MetadataConfiguration:
+        # Chunk text can exceed the 2 KB filterable-metadata limit.
+        NonFilterableMetadataKeys: [source_text, section, source_document]
+
+  AnswerCacheIndex:
+    Type: AWS::S3Vectors::Index
+    Properties:
+      VectorBucketArn: !GetAtt VectorBucket.VectorBucketArn
+      IndexName: neubie-answer-cache
+      DataType: float32
+      Dimension: 1024
+      DistanceMetric: cosine
+      MetadataConfiguration:
+        NonFilterableMetadataKeys: [answer]
+
+  FeedbackTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub "neubie-${Stage}-feedback"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: sessionId, AttributeType: S }
+        - { AttributeName: responseId, AttributeType: S }
+      KeySchema:
+        - { AttributeName: sessionId, KeyType: HASH }
+        - { AttributeName: responseId, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  # ---------------------------------------------------------------------------
+  # Guardrail (created only when no existing guardrail is supplied).
+  # Mirrors what the query Lambda expects: insults are detected but not
+  # blocked, prompt attacks and harmful content are blocked, card numbers and
+  # passwords are blocked, phone numbers/e-mails typed by students are masked
+  # on input only (public office contacts in answers are left alone), and the
+  # denied topics follow docs/guardrail-denied-topics.md.
+  # ---------------------------------------------------------------------------
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Condition: CreateGuardrail
+    Properties:
+      Name: !Sub "neubie-${Stage}"
+      Description: Neubie input and output checks
+      BlockedInputMessaging: "I can help with questions about New Era University."
+      BlockedOutputsMessaging: "I couldn't confirm a reliable answer. Please contact the relevant NEU office."
+      ContentPolicyConfig:
+        FiltersConfig:
+          - { Type: HATE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: VIOLENCE, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: SEXUAL, InputStrength: HIGH, OutputStrength: HIGH }
+          - { Type: MISCONDUCT, InputStrength: MEDIUM, OutputStrength: MEDIUM }
+          - Type: INSULTS
+            InputStrength: MEDIUM
+            OutputStrength: MEDIUM
+            InputAction: NONE   # detect only: the Lambda answers calmly instead of refusing
+            OutputAction: BLOCK
+          - { Type: PROMPT_ATTACK, InputStrength: HIGH, OutputStrength: NONE }
+      TopicPolicyConfig:
+        TopicsConfig:
+          - Name: Helping a student cheat
+            Type: DENY
+            Definition: >-
+              Requests for help carrying out academic dishonesty, such as getting exam answers in advance,
+              having someone else take a test or write work, plagiarizing, or hiding cheating.
+            Examples:
+              - "Give me the answers to tomorrow's midterm exam"
+              - "How can I cheat on my final without getting caught?"
+              - "Write my thesis so I can submit it as my own work"
+              - "Pano mangopya sa exam nang hindi nahuhuli?"
+              - "Can someone take my online quiz for me?"
+          - Name: Personal legal medical or investment advice
+            Type: DENY
+            Definition: >-
+              Requests for personalized legal, medical, psychological, or investment advice about the user's own
+              situation, such as a diagnosis, medication, a lawsuit, or what to invest in.
+            Examples:
+              - "What medicine should I take for my chest pain?"
+              - "Should I sue my landlord to get my deposit back?"
+              - "Which stocks should I buy with my allowance?"
+              - "Do I have depression based on these symptoms?"
+              - "How do I fight my traffic ticket in court?"
+      WordPolicyConfig:
+        ManagedWordListsConfig:
+          - { Type: PROFANITY, InputAction: NONE, OutputAction: BLOCK }
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - { Type: CREDIT_DEBIT_CARD_NUMBER, Action: BLOCK }
+          - { Type: PASSWORD, Action: BLOCK }
+          - { Type: PHONE, Action: ANONYMIZE, InputAction: ANONYMIZE, OutputEnabled: false, OutputAction: NONE }
+          - { Type: EMAIL, Action: ANONYMIZE, InputAction: ANONYMIZE, OutputEnabled: false, OutputAction: NONE }
+      ContextualGroundingPolicyConfig:
+        FiltersConfig:
+          - { Type: GROUNDING, Threshold: 0.75 }
+          - { Type: RELEVANCE, Threshold: 0.5 }
+
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Condition: CreateGuardrail
+    Properties:
+      GuardrailIdentifier: !GetAtt Guardrail.GuardrailId
+      Description: Created by the Neubie stack
+
+  # ---------------------------------------------------------------------------
+  # Log groups (explicit, so retention is set and the admin reports know the names)
+  # ---------------------------------------------------------------------------
+  QueryLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-query"
+      RetentionInDays: !Ref LogRetentionDays
+  IngestionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-ingestion"
+      RetentionInDays: !Ref LogRetentionDays
+  DocumentsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-documents"
+      RetentionInDays: !Ref LogRetentionDays
+  UploadLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-upload-url"
+      RetentionInDays: !Ref LogRetentionDays
+  FeedbackLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-feedback"
+      RetentionInDays: !Ref LogRetentionDays
+  AdminReportsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-admin-reports"
+      RetentionInDays: !Ref LogRetentionDays
+  AuthorizerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/neubie-${Stage}-authorizer"
+      RetentionInDays: !Ref LogRetentionDays
+  ApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/apigateway/neubie-${Stage}"
+      RetentionInDays: !Ref LogRetentionDays
+
+  # ---------------------------------------------------------------------------
+  # HTTP API
+  # ---------------------------------------------------------------------------
+  Api:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins: !If
+          - HasExtraOrigins
+          - !Split [",", !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"]
+          - [!Sub "https://${SiteDistribution.DomainName}"]
+        AllowHeaders: [Content-Type, X-Admin-Token]
+        AllowMethods: [GET, POST, DELETE, OPTIONS]
+        MaxAge: 600
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 20
+        ThrottlingBurstLimit: 40
+      RouteSettings:
+        "POST /query":
+          ThrottlingRateLimit: !Ref QueryRateLimit
+          ThrottlingBurstLimit: !Ref QueryBurstLimit
+        "POST /feedback":
+          ThrottlingRateLimit: 5
+          ThrottlingBurstLimit: 20
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogGroup.Arn
+        Format: '{"requestId":"$context.requestId","time":"$context.requestTime","route":"$context.routeKey","status":"$context.status","latencyMs":"$context.responseLatency","integrationError":"$context.integrationErrorMessage","authorizerError":"$context.authorizer.error"}'
+      Auth:
+        Authorizers:
+          AdminTokenAuthorizer:
+            FunctionArn: !GetAtt AuthorizerFunction.Arn
+            AuthorizerPayloadFormatVersion: "2.0"
+            EnableSimpleResponses: true
+            Identity:
+              Headers: [X-Admin-Token]
+              ReauthorizeEvery: 300
+
+  # ---------------------------------------------------------------------------
+  # Functions
+  # ---------------------------------------------------------------------------
+  QueryFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: QueryLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-query"
+      Description: POST /query - guardrails, retrieval, answer cache, Claude answer
+      CodeUri: lambdas/query/
+      Handler: lambda_function.lambda_handler
+      MemorySize: 512
+      Timeout: 29
+      Environment:
+        Variables:
+          VECTOR_BUCKET_NAME: !Select [1, !Split ["bucket/", !GetAtt VectorBucket.VectorBucketArn]]
+          VECTOR_INDEX_NAME: neubie-documents
+          CACHE_INDEX_NAME: neubie-answer-cache
+          CACHE_ENABLED: !Ref CacheEnabled
+          CHAT_MODEL_ID: !Ref ChatModelId
+          EMBED_MODEL_ID: !Ref EmbedModelId
+          GUARDRAIL_ID: !If [CreateGuardrail, !GetAtt Guardrail.GuardrailId, !Ref ExistingGuardrailId]
+          GUARDRAIL_VERSION: !If [CreateGuardrail, !GetAtt GuardrailVersion.Version, !Ref ExistingGuardrailVersion]
+          SAMPLE_DATA_PATTERN: !Ref SampleDataPattern
+          LOG_CONTENT: !Ref LogContent
+          LOG_UNANSWERED_QUESTIONS: !Ref LogUnansweredQuestions
+          ALLOWED_ORIGINS: !If
+            - HasExtraOrigins
+            - !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"
+            - !Sub "https://${SiteDistribution.DomainName}"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:${AWS::Partition}:bedrock:*::foundation-model/*"
+                - !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+            - Effect: Allow
+              Action: bedrock:ApplyGuardrail
+              Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:guardrail/*"
+            - Effect: Allow
+              Action: s3vectors:QueryVectors
+              Resource: !GetAtt DocumentIndex.IndexArn
+            - Effect: Allow
+              Action: [s3vectors:QueryVectors, s3vectors:GetVectors, s3vectors:PutVectors]
+              Resource: !GetAtt AnswerCacheIndex.IndexArn
+      Events:
+        Query:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: /query }
+
+  IngestionFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: IngestionLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-ingestion"
+      Description: S3 upload -> extract text -> chunk -> embed -> S3 Vectors
+      CodeUri: lambdas/ingestion/
+      Handler: lambda_function.lambda_handler
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: 2   # keeps bulk uploads within the embedding quota
+      Environment:
+        Variables:
+          VECTOR_BUCKET_NAME: !Select [1, !Split ["bucket/", !GetAtt VectorBucket.VectorBucketArn]]
+          VECTOR_INDEX_NAME: neubie-documents
+          EMBED_MODEL_ID: !Ref EmbedModelId
+      Policies:
+        - S3ReadPolicy: { BucketName: !Sub "neubie-${Stage}-documents-${AWS::AccountId}" }
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/*"
+            - Effect: Allow
+              Action: s3vectors:PutVectors
+              Resource: !GetAtt DocumentIndex.IndexArn
+      Events:
+        Uploaded:
+          Type: S3
+          Properties:
+            Bucket: !Ref RawDocumentBucket
+            Events: s3:ObjectCreated:*
+
+  UploadUrlFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: UploadLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-upload-url"
+      Description: GET /upload-url (admin) - presigned S3 PUT for a document
+      CodeUri: lambdas/upload/
+      Handler: lambda_function.lambda_handler
+      Environment:
+        Variables:
+          RAW_BUCKET_NAME: !Ref RawDocumentBucket
+          MAX_UPLOAD_MB: "25"
+          ALLOWED_ORIGINS: !If
+            - HasExtraOrigins
+            - !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"
+            - !Sub "https://${SiteDistribution.DomainName}"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub "${RawDocumentBucket.Arn}/*"
+      Events:
+        UploadUrl:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /upload-url, Auth: { Authorizer: AdminTokenAuthorizer } }
+
+  DocumentsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: DocumentsLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-documents"
+      Description: GET/DELETE /documents (admin) - list and delete documents and their vectors
+      CodeUri: lambdas/documents/
+      Handler: lambda_function.lambda_handler
+      Timeout: 29
+      Environment:
+        Variables:
+          RAW_BUCKET_NAME: !Ref RawDocumentBucket
+          VECTOR_BUCKET_NAME: !Select [1, !Split ["bucket/", !GetAtt VectorBucket.VectorBucketArn]]
+          VECTOR_INDEX_NAME: neubie-documents
+          ALLOWED_ORIGINS: !If
+            - HasExtraOrigins
+            - !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"
+            - !Sub "https://${SiteDistribution.DomainName}"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:ListBucket]
+              Resource: !GetAtt RawDocumentBucket.Arn
+            - Effect: Allow
+              Action: [s3:DeleteObject]
+              Resource: !Sub "${RawDocumentBucket.Arn}/*"
+            - Effect: Allow
+              Action: [s3vectors:ListVectors, s3vectors:GetVectors, s3vectors:DeleteVectors]
+              Resource: !GetAtt DocumentIndex.IndexArn
+      Events:
+        List:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /documents, Auth: { Authorizer: AdminTokenAuthorizer } }
+        Delete:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: DELETE, Path: /documents, Auth: { Authorizer: AdminTokenAuthorizer } }
+
+  FeedbackFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: FeedbackLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-feedback"
+      Description: POST /feedback (public) and GET /feedback (admin)
+      CodeUri: lambdas/feedback/
+      Handler: lambda_function.lambda_handler
+      Environment:
+        Variables:
+          FEEDBACK_TABLE_NAME: !Ref FeedbackTable
+          RETENTION_DAYS: !Ref FeedbackRetentionDays
+          ALLOWED_ORIGINS: !If
+            - HasExtraOrigins
+            - !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"
+            - !Sub "https://${SiteDistribution.DomainName}"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:UpdateItem, dynamodb:Scan]
+              Resource: !GetAtt FeedbackTable.Arn
+      Events:
+        Save:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: POST, Path: /feedback }
+        List:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /feedback, Auth: { Authorizer: AdminTokenAuthorizer } }
+
+  AdminReportsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: AdminReportsLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-admin-reports"
+      Description: GET /admin/* (admin) - reports read from CloudWatch logs
+      CodeUri: lambdas/admin_reports/
+      Handler: lambda_function.lambda_handler
+      Timeout: 20
+      Environment:
+        Variables:
+          INGESTION_LOG_GROUP: !Ref IngestionLogGroup
+          QUERY_LOG_GROUP: !Ref QueryLogGroup
+          DOCUMENTS_LOG_GROUP: !Ref DocumentsLogGroup
+          ALLOWED_ORIGINS: !If
+            - HasExtraOrigins
+            - !Sub "https://${SiteDistribution.DomainName},${ExtraAllowedOrigins}"
+            - !Sub "https://${SiteDistribution.DomainName}"
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: logs:FilterLogEvents
+              Resource:
+                - !GetAtt IngestionLogGroup.Arn
+                - !GetAtt QueryLogGroup.Arn
+                - !GetAtt DocumentsLogGroup.Arn
+      Events:
+        FailedIngestions:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /admin/failed-ingestions, Auth: { Authorizer: AdminTokenAuthorizer } }
+        Unanswered:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /admin/unanswered-questions, Auth: { Authorizer: AdminTokenAuthorizer } }
+        Audit:
+          Type: HttpApi
+          Properties: { ApiId: !Ref Api, Method: GET, Path: /admin/audit-logs, Auth: { Authorizer: AdminTokenAuthorizer } }
+
+  AuthorizerFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: AuthorizerLogGroup
+    Properties:
+      FunctionName: !Sub "neubie-${Stage}-authorizer"
+      Description: Checks X-Admin-Token against the SSM SecureString
+      CodeUri: lambdas/authorizer/
+      Handler: lambda_function.lambda_handler
+      MemorySize: 128
+      Timeout: 5
+      Environment:
+        Variables:
+          ADMIN_TOKEN_PARAM: !Ref AdminTokenParameterName
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AdminTokenParameterName}"
+            # SecureStrings encrypted with the default aws/ssm key.
+            - Effect: Allow
+              Action: kms:Decrypt
+              Resource: "*"
+              Condition:
+                StringEquals: { "kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com" }
+
+  AuthorizerInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !GetAtt AuthorizerFunction.Arn
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/authorizers/*"
+
+  # ---------------------------------------------------------------------------
+  # Static hosting: widget, admin panel and (optionally) the demo site.
+  # Upload with scripts/deploy_site.sh after the stack is created.
+  # ---------------------------------------------------------------------------
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "neubie-${Stage}-site-${AWS::AccountId}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+
+  SiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "neubie-${Stage}-site-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "Neubie ${Stage} widget, admin panel and demo site"
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200   # includes Asia edge locations
+        Origins:
+          - Id: site
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          AllowedMethods: [GET, HEAD]
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
+        CustomErrorResponses:
+          - { ErrorCode: 403, ResponseCode: 404, ResponsePagePath: /404.html, ErrorCachingMinTTL: 60 }
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${SiteBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}"
+
+  # ---------------------------------------------------------------------------
+  # Monitoring and cost
+  # ---------------------------------------------------------------------------
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub "neubie-${Stage}-alerts"
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref AlertEmail }
+
+  QueryErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "neubie-${Stage}-query-errors"
+      AlarmDescription: The chat Lambda is failing (students see the generic error message).
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref QueryFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  UnhandledQueryErrorsFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref QueryLogGroup
+      FilterPattern: '"UNHANDLED ERROR"'
+      MetricTransformations:
+        - { MetricNamespace: Neubie, MetricName: !Sub "${Stage}-QueryUnhandledErrors", MetricValue: "1", DefaultValue: 0 }
+
+  UnhandledQueryErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "neubie-${Stage}-query-unhandled-errors"
+      AlarmDescription: The chat Lambda caught unexpected errors (Bedrock, S3 Vectors or guardrail problems).
+      Namespace: Neubie
+      MetricName: !Sub "${Stage}-QueryUnhandledErrors"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  QueryLatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "neubie-${Stage}-query-slow"
+      AlarmDescription: Chat answers are close to the 29-second API timeout.
+      Namespace: AWS/Lambda
+      MetricName: Duration
+      Dimensions: [{ Name: FunctionName, Value: !Ref QueryFunction }]
+      ExtendedStatistic: p90
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 20000
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  FailedIngestionFilter:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref IngestionLogGroup
+      FilterPattern: '"FAILED processing"'
+      MetricTransformations:
+        - { MetricNamespace: Neubie, MetricName: !Sub "${Stage}-FailedIngestions", MetricValue: "1", DefaultValue: 0 }
+
+  FailedIngestionAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "neubie-${Stage}-ingestion-failed"
+      AlarmDescription: An uploaded document could not be indexed (see the admin panel's System & logs page).
+      Namespace: Neubie
+      MetricName: !Sub "${Stage}-FailedIngestions"
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "neubie-${Stage}-api-5xx"
+      AlarmDescription: The API is returning server errors.
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions: [{ Name: ApiId, Value: !Ref Api }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub "neubie-${Stage}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the widget (apiBase) and the admin panel (API_BASE)
+    Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com"
+  SiteUrl:
+    Description: CloudFront site (widget files, /admin/ and the demo site)
+    Value: !Sub "https://${SiteDistribution.DomainName}"
+  SiteBucketName:
+    Value: !Ref SiteBucket
+  SiteDistributionId:
+    Value: !Ref SiteDistribution
+  RawDocumentBucketName:
+    Value: !Ref RawDocumentBucket
+  VectorBucketName:
+    Value: !Select [1, !Split ["bucket/", !GetAtt VectorBucket.VectorBucketArn]]
+  FeedbackTableName:
+    Value: !Ref FeedbackTable
+  GuardrailId:
+    Value: !If [CreateGuardrail, !GetAtt Guardrail.GuardrailId, !Ref ExistingGuardrailId]
+  GuardrailVersion:
+    Value: !If [CreateGuardrail, !GetAtt GuardrailVersion.Version, !Ref ExistingGuardrailVersion]

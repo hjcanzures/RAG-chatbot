@@ -99,6 +99,15 @@ Files:
 
 See [Neubie API deployment and connection instructions](docs/neubie-api.md).
 
+## Deploying to production
+
+`template.yaml` describes the whole system as one AWS SAM stack (storage, S3
+Vectors indexes, guardrail, Lambdas, HTTP API with the admin authorizer and
+throttling, feedback table, CloudFront hosting, alarms and a budget).
+`scripts/deploy_site.sh` publishes the widget and admin panel against it.
+Step-by-step instructions and the launch checklist are in
+[docs/deployment.md](docs/deployment.md).
+
 ## Human-in-the-loop feedback
 
 - Each answer in the widget has copy, read-aloud, helpful/unhelpful, and expand controls. Ratings can be changed, and failed saves roll back so the student can retry.
@@ -120,7 +129,11 @@ See [Neubie API deployment and connection instructions](docs/neubie-api.md).
 - `index.html`: the original embeddable chatbot widget (launcher avatar "Neubie" that expands into a chat window wired to `POST /query`)
 - `admin_panel_navy.html`: admin console for uploading, listing, and deleting indexed documents, reviewing feedback, and testing the chatbot
 - `query_lambda.py`: query Lambda for the original widget (`POST /query`)
-- `lambda.py`: presigned-URL upload Lambda
+- `lambdas/upload/`: presigned-URL upload Lambda (`GET /upload-url`)
+- `lambdas/authorizer/`: admin authorizer (checks `X-Admin-Token` against SSM)
+- `lambdas/feedback/`: `POST /feedback` (widget ratings) and `GET /feedback` (admin)
+- `template.yaml`: AWS SAM template for the complete production stack
+- `scripts/deploy_site.sh`: uploads the widget, admin panel and demo site to the stack's CloudFront site
 - `lambdas/ingestion/`: ingestion Lambda source and `requirements.txt`
 - `lambdas/documents/`: documents API Lambda (list and delete, including vector cleanup)
 - `lambdas/query/`: the deployed query Lambda (`POST /query`)
@@ -200,6 +213,6 @@ Planned quality measures:
 
 - [ ] N-shot prompting, compared across N values
 - [ ] Extraction for scanned PDFs and other formats (Amazon Textract)
-- [ ] Deployment
+- [ ] Deployment: template, site script and guide are ready ([docs/deployment.md](docs/deployment.md)); the production stack still has to be deployed from the team's AWS account
 - [ ] Performance and response accuracy evaluation
 - [ ] Point the pipeline at real New Era University documents (currently using mock/test data throughout)

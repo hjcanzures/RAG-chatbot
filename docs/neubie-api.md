@@ -14,7 +14,7 @@ Widget (widget/neu-widget.js, on every front-end page)
 ```
 
 The widget's default `apiBase` is the URL above. A page can override it with
-`window.NeuWidgetConfig = { apiBase: '...' }`, or with `?api=<url>` on the demo
+`window.NeuWidgetConfig = { apiBase: '...' }`, or with `?api=<url>` on a locally served demo
 site (see `front-end/main/assets/scripts/neu-widget-config.js`). `?mock=1` serves
 canned replies without calling AWS.
 

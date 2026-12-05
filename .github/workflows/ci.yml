@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install test tools
+        run: pip install pytest cfn-lint
+      - name: Python tests (AWS is mocked)
+        run: python -m pytest -q tests
+      - name: Demo routes
+        run: python tests/check_demo_routes.py
+      - name: Widget tests
+        run: node tests/test_widget_hitl.cjs
+      - name: Lint the deployment template
+        run: cfn-lint template.yaml
+      - name: Check the site deploy script
+        run: bash -n scripts/deploy_site.sh

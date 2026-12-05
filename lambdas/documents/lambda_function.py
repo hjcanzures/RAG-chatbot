@@ -1,5 +1,6 @@
 import json
 import os
+import traceback
 
 import boto3
 
@@ -14,11 +15,45 @@ CORS_HEADERS = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type,X-Admin-Token",
 }
 
 
+# Comma-separated browser origins allowed to call this API, e.g.
+# "https://neubie.example.edu,https://admin.neubie.example.edu". "*" (the
+# default) allows any site; set the real origins for production. When the API
+# Gateway itself has a CORS configuration, it takes precedence over these headers.
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+
+
+def _apply_cors(response, event):
+    """Set Access-Control-Allow-Origin for this request's Origin."""
+    headers = (event or {}).get("headers") or {}
+    origin = headers.get("origin") or headers.get("Origin") or ""
+    if "*" in ALLOWED_ORIGINS:
+        allowed = "*"
+    elif origin in ALLOWED_ORIGINS:
+        allowed = origin
+    else:
+        allowed = ALLOWED_ORIGINS[0] if ALLOWED_ORIGINS else ""
+    response.setdefault("headers", {})
+    response["headers"] = dict(response["headers"], **{
+        "Access-Control-Allow-Origin": allowed, "Vary": "Origin"})
+    return response
+
+
 def lambda_handler(event, context):
+    try:
+        response = _route(event)
+    except Exception:
+        # Details go to CloudWatch only, never to the browser.
+        print("UNHANDLED ERROR")
+        traceback.print_exc()
+        response = _response(500, {"error": "Something went wrong"})
+    return _apply_cors(response, event)
+
+
+def _route(event):
     # HTTP APIs (payload format 2.0) put the method here; REST APIs would
     # use event["httpMethod"] instead -- covering both just in case.
     method = event.get("requestContext", {}).get("http", {}).get("method") or event.get("httpMethod", "GET")
