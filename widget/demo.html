@@ -129,7 +129,9 @@
           const root = document.querySelector('.neu-widget');
           if (!root) return;
           if (!root.classList.contains('neu-widget--open')) root.querySelector('.neu-launcher').click();
-          root.querySelector('.neu-input').value = button.dataset.q;
+          const input = root.querySelector('.neu-input');
+          input.value = button.dataset.q;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
           root.querySelector('.neu-send').click();
         });
       });

@@ -241,7 +241,7 @@
           </button>
         </header>
 
-        <div class="neu-messages" role="log" aria-live="polite"></div>
+        <div class="neu-messages" role="log" aria-label="Conversation" aria-live="polite" tabindex="0"></div>
         ${faqButtons ? `
           <section class="neu-faqs" aria-label="Frequently asked questions">
             <p class="neu-faqs__label">Quick questions</p>
@@ -438,12 +438,13 @@
           if (state.greetingMessage) {
             state.greetingMessage.querySelector('.neu-welcome__title').textContent = greeting.title;
             state.greetingMessage.querySelector('.neu-welcome__message').textContent = greeting.message;
-          } else {
+          } else if (!state.greetingPeriod) {
             state.greetingMessage = addWelcomeMessage(greeting.title, greeting.message);
           }
           state.greetingPeriod = greeting.period;
         }
-        inputEl.focus();
+        if (window.matchMedia?.('(pointer: coarse)').matches) closeButton.focus({ preventScroll: true });
+        else inputEl.focus({ preventScroll: true });
       } else {
         stopReading();
         launcher.focus();
@@ -480,6 +481,10 @@
 
     function scrollToBottom() {
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function isNearBottom() {
+      return !(messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 48);
     }
 
     function createMessage(modifier) {
@@ -681,7 +686,6 @@
             else message.querySelector('.neu-support')?.remove();
             status.textContent = "Couldn't save your feedback. Please try again.";
           }
-          scrollToBottom();
         });
         buttons.push({ button, rating });
         controls.appendChild(button);
@@ -722,7 +726,7 @@
       }
 
       messagesEl.appendChild(message);
-      scrollToBottom();
+      if (options.follow !== false) scrollToBottom();
       return message;
     }
 
@@ -736,11 +740,12 @@
       description.className = 'neu-welcome__message';
       description.textContent = message;
       welcome.append(heading, description);
+      if (faqSection) welcome.appendChild(faqSection);
       messagesEl.appendChild(welcome);
       return welcome;
     }
 
-    function addErrorMessage(text, offerSupport = false) {
+    function addErrorMessage(text, offerSupport = false, follow = true) {
       const message = createMessage('bot');
       message.classList.add('neu-msg--error');
       const bubble = createBubble();
@@ -748,13 +753,14 @@
       message.appendChild(bubble);
       if (offerSupport) addSupportLink(message);
       messagesEl.appendChild(message);
-      scrollToBottom();
+      if (follow) scrollToBottom();
     }
 
     function showTyping() {
       const typing = document.createElement('div');
       typing.className = 'neu-typing';
-      typing.innerHTML = '<span></span><span></span><span></span>';
+      typing.textContent = 'Neu is thinking';
+      typing.setAttribute('role', 'status');
       messagesEl.appendChild(typing);
       scrollToBottom();
     }
@@ -767,8 +773,11 @@
     /* ---------- Input ---------- */
 
     function autoGrowInput() {
+      const follow = isNearBottom();
       inputEl.style.height = 'auto';
-      inputEl.style.height = `${Math.min(inputEl.scrollHeight, INPUT_MAX_HEIGHT_PX)}px`;
+      inputEl.style.height = `${Math.min(inputEl.scrollHeight + 2, INPUT_MAX_HEIGHT_PX)}px`;
+      sendButton.disabled = state.isSending || !sanitizeUserInput(inputEl.value);
+      if (follow) scrollToBottom();
     }
 
     /**
@@ -816,14 +825,18 @@
       }
       state.sendTimestamps.push(Date.now());
 
+      // A quick question should not discard a draft already in the composer.
+      if (typeof prompt !== 'string') inputEl.value = '';
+      if (state.greetingMessage) {
+        if (typeof prompt === 'string') messagesEl.focus({ preventScroll: true });
+        state.greetingMessage.remove();
+        state.greetingMessage = null;
+      }
       addUserMessage(text);
-      inputEl.value = '';
-      if (faqSection) faqSection.remove();
-      autoGrowInput();
       state.isSending = true;
+      autoGrowInput();
       react('idle', 0);
       root.classList.add('neu-widget--thinking');
-      sendButton.disabled = true;
       showTyping();
 
       const controller = new AbortController();
@@ -841,15 +854,16 @@
           referrerPolicy: 'strict-origin-when-cross-origin',
         });
         const data = await readJson(response);
+        const follow = isNearBottom();
         hideTyping();
 
         if (!response.ok) {
-          addErrorMessage(describeHttpError(response.status, data), true);
+          addErrorMessage(describeHttpError(response.status, data), true, follow);
         } else if (!data || typeof data.answer !== 'string' || data.answer.trim() === '') {
-          addErrorMessage('Neu sent back something unexpected. Please try again.', true);
+          addErrorMessage('Neu sent back something unexpected. Please try again.', true, follow);
         } else {
           const answer = data.answer.slice(0, MAX_ANSWER_CHARS);
-          addBotMessage(answer, data.sources, { query: text, data });
+          addBotMessage(answer, data.sources, { query: text, data, follow });
           if (!data.blocked) react('answer');
 
           // Save the turn as a user/assistant pair so history always starts
@@ -864,23 +878,28 @@
           }
         }
       } catch (error) {
+        const follow = isNearBottom();
         hideTyping();
         addErrorMessage(
           error && error.name === 'AbortError'
             ? 'Neu took too long to respond. Please try again.'
             : config.networkErrorMessage,
-          true
+          true,
+          follow
         );
       } finally {
         clearTimeout(timeoutId);
         state.isSending = false;
         root.classList.toggle('neu-widget--thinking', false);
-        sendButton.disabled = false;
-        inputEl.focus();
+        sendButton.disabled = !sanitizeUserInput(inputEl.value);
       }
     }
 
-    sendButton.addEventListener('click', sendMessage);
+    sendButton.disabled = !sanitizeUserInput(inputEl.value);
+    sendButton.addEventListener('click', () => {
+      inputEl.focus({ preventScroll: true });
+      return sendMessage();
+    });
     if (faqSection) {
       faqSection.querySelectorAll('.neu-faq__button').forEach((button) => {
         button.addEventListener('click', () => sendMessage(button.textContent));
@@ -888,7 +907,7 @@
     }
     inputEl.addEventListener('input', autoGrowInput);
     inputEl.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         sendMessage();
       }

@@ -7,6 +7,7 @@ import argparse
 ROOT = Path(__file__).resolve().parent
 FRONTEND = ROOT.parent / "front-end"
 ASSETS = {"/": "/demo.html", "/demo.html": "/demo.html",
+          "/demo-neubg.html": "/demo-neubg.html", "/widget/demo-neubg.html": "/demo-neubg.html",
           "/neu-widget.js": "/neu-widget.js", "/neu-widget.css": "/neu-widget.css",
           "/assets/neubie-logo-head.png": "/assets/neubie-logo-head.png"}
 
