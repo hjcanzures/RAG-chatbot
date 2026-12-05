@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Try Ask Neu, a chatbot demo for New Era University inquiries.">
+  <title>Ask Neu | Chatbot Demo</title>
+  <link rel="stylesheet" href="neu-widget.css">
+  <style>
+    .demo-page {
+      margin: 0;
+      min-height: 100vh;
+      color: #eef4ff;
+      background: radial-gradient(ellipse at 15% 15%, #183760, transparent 55%), #0b1425;
+      font: 16px/1.6 system-ui, sans-serif;
+    }
+    .demo-intro {
+      display: grid;
+      align-content: center;
+      width: min(100% - 48px, 1000px);
+      min-height: 84vh;
+      margin-inline: auto;
+    }
+    .demo-intro h1 { margin: 0; line-height: 1.05; font-size: clamp(48px, 8vw, 92px); letter-spacing: -.055em; }
+    .demo-intro p { max-width: 32ch; margin: 20px 0; color: #c6d4e9; font-size: 18px; }
+    .demo-open {
+      justify-self: start;
+      min-height: 44px;
+      border: 1px solid #75a9ff;
+      border-radius: 12px;
+      padding: 9px 18px;
+      color: #101e35;
+      background: #b6d3ff;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .demo-open:hover { background: #d5e5ff; }
+    .demo-open:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+    .demo-intro .demo-status { min-height: 1.6em; margin: 10px 0 0; font-size: 14px; }
+  </style>
+</head>
+<body class="demo-page">
+  <main class="demo-intro">
+    <h1>Ask Neu</h1>
+    <p>Try the New Era University chatbot. Ask about programs, admissions, or enrollment.</p>
+    <button type="button" class="demo-open">Open chat</button>
+    <p class="demo-status" role="status"></p>
+  </main>
+  <script src="neu-widget.js" defer></script>
+  <script>
+    document.querySelector('.demo-open').addEventListener('click', () => {
+      const launcher = document.querySelector('.neu-widget .neu-launcher');
+      const status = document.querySelector('.demo-status');
+      if (!launcher) {
+        status.textContent = 'The chat could not load. Please refresh and try again.';
+        return;
+      }
+      status.textContent = '';
+      if (launcher.getAttribute('aria-expanded') !== 'true') launcher.click();
+    });
+  </script>
+</body>
+</html>

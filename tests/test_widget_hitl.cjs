@@ -72,7 +72,9 @@ function setup(data = { answer: 'Admissions answer', sources: [{ filename: 'guid
   vm.runInContext(fs.readFileSync(path.join(__dirname, '../widget/neu-widget.js'), 'utf8'), context);
   const root = body.children[0]; root.events = [];
   return { root, calls, finishReactions() { const pending = [...timers.values()]; timers.clear(); pending.forEach(fn => fn()); }, async send(query = 'How do I enroll?') {
-    root.querySelector('.neu-input').value = query;
+    const input = root.querySelector('.neu-input');
+    input.value = query;
+    await input.emit('input', {});
     await root.querySelector('.neu-send').click();
     return root.querySelector('.neu-messages').children.at(-1);
   } };
@@ -144,7 +146,7 @@ test('network and server failures offer support without rating controls', async 
     const ui = setup({ error: 'Private backend detail' }, options); const reply = await ui.send();
     assert.ok(reply.querySelector('.neu-support'));
     assert.equal(reply.querySelectorAll('.neu-feedback__button').length, 0);
-    assert.equal(ui.root.querySelector('.neu-send').disabled, false);
+    assert.equal(ui.root.querySelector('.neu-send').disabled, true);
     assert.ok(!reply.querySelector('.neu-bubble').textContent.includes('Private backend detail'));
   }
 });
