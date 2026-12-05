@@ -78,6 +78,29 @@ MAX_LOGGED_QUESTION_CHARS = 300
 MAX_HISTORY_MESSAGES = int(os.environ.get("MAX_HISTORY_MESSAGES", "6"))
 MAX_HISTORY_CHARS = int(os.environ.get("MAX_HISTORY_CHARS", "1000"))
 
+# Comma-separated browser origins allowed to call this API, e.g.
+# "https://neubie.example.edu,https://admin.neubie.example.edu". "*" (the
+# default) allows any site; set the real origins for production. When the API
+# Gateway itself has a CORS configuration, it takes precedence over these headers.
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+
+
+def _apply_cors(response, event):
+    """Set Access-Control-Allow-Origin for this request's Origin."""
+    headers = (event or {}).get("headers") or {}
+    origin = headers.get("origin") or headers.get("Origin") or ""
+    if "*" in ALLOWED_ORIGINS:
+        allowed = "*"
+    elif origin in ALLOWED_ORIGINS:
+        allowed = origin
+    else:
+        allowed = ALLOWED_ORIGINS[0] if ALLOWED_ORIGINS else ""
+    response.setdefault("headers", {})
+    response["headers"] = dict(response["headers"], **{
+        "Access-Control-Allow-Origin": allowed, "Vary": "Origin"})
+    return response
+
+
 # Last-resort message, used only for unexpected errors.
 FALLBACK_MESSAGE = (
     "Sorry, I couldn't find a reliable answer to that. "
@@ -425,12 +448,13 @@ def _small_talk_reply(question):
 
 def lambda_handler(event, context):
     try:
-        return _handle(event)
+        response = _handle(event)
     except Exception:
         # Anything unexpected: log the details, show the user a safe message.
         print("UNHANDLED ERROR")
         traceback.print_exc()
-        return _response(500, {"error": "Something went wrong", "answer": FALLBACK_MESSAGE})
+        response = _response(500, {"error": "Something went wrong", "answer": FALLBACK_MESSAGE})
+    return _apply_cors(response, event)
 
 
 def _clean_history(raw):

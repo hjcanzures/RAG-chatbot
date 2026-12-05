@@ -43,6 +43,11 @@
     ],
     networkErrorMessage: "Couldn't reach Neu right now. Check your connection and try again.",
     supportUrl: 'https://neu.edu.ph/main/contact-us',
+    // Shown under the message box. Rated answers (with their question) are
+    // stored for review, so students are told before they type. Set
+    // privacyUrl to the university's privacy notice; '' hides the link.
+    privacyNote: "Don't share passwords or personal details. Rated answers are saved to improve Neubie.",
+    privacyUrl: 'https://neu.edu.ph/main/notice',
 
     // Limits. maxQueryChars must not exceed MAX_QUERY_CHARS in query_lambda.py.
     maxQueryChars: 500,
@@ -258,12 +263,33 @@
             ${SEND_ICON_SVG}
           </button>
         </div>
+        ${privacyNoteHtml()}
       </section>`;
   }
 
   /* ------------------------------------------------------------------ *
    * Helpers
    * ------------------------------------------------------------------ */
+
+  function privacyNoteHtml() {
+    if (!config.privacyNote) return '';
+    const url = resolvePrivacyUrl(config.privacyUrl);
+    const link = url
+      ? ` <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Privacy notice</a>`
+      : '';
+    return `<p class="neu-privacy">${escapeHtml(config.privacyNote)}${link}</p>`;
+  }
+
+  /** Only http(s) links are allowed for the privacy notice. */
+  function resolvePrivacyUrl(value) {
+    if (!value) return null;
+    try {
+      const url = new URL(String(value), document.baseURI);
+      return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    } catch (error) {
+      return null;
+    }
+  }
 
   function escapeHtml(text) {
     return String(text)

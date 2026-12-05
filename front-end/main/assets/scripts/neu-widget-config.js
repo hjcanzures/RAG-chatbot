@@ -3,7 +3,11 @@
   'use strict';
   const params = new URLSearchParams(location.search);
   const mock = params.get('mock') === '1';
-  const api = params.get('api');
+  // ?api= points the widget at another backend. Honour it only on a local
+  // machine, so a crafted link to the hosted site cannot send students'
+  // questions to someone else's server.
+  const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const api = isLocal ? params.get('api') : null;
   window.NeuWidgetConfig = Object.assign({}, window.NeuWidgetConfig || {},
     api ? { apiBase: api } : {});
 

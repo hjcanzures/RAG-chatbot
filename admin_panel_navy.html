@@ -503,11 +503,15 @@
 
 </div>
 
+<!-- Optional. scripts/deploy_site.sh writes admin-config.js next to the
+     hosted copy of this page with the deployed stack's API URL. Opened locally
+     without it, the page falls back to the development API below. -->
+<script src="admin-config.js" onerror="this.remove()"></script>
 <script>
-// Replace with your own API Gateway invoke URL (no trailing slash).
-// Same API as the presigned-URL route -- we're adding /documents as a
-// second route on this same API Gateway instance, not a separate API.
-const API_BASE = 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com';
+// API Gateway base URL (no trailing slash). Set by admin-config.js when hosted:
+//   window.NeubieAdminConfig = { apiBase: 'https://xxxx.execute-api.<region>.amazonaws.com' };
+const ADMIN_CONFIG = window.NeubieAdminConfig || {};
+const API_BASE = String(ADMIN_CONFIG.apiBase || 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com').replace(/\/+$/, '');
 
 // Feedback and optional admin-report routes. Keep API_BASE as the existing
 // ingestion API Gateway URL; add backend routes before expecting live reports.
@@ -520,7 +524,7 @@ const AUDIT_LOGS_ENDPOINT = `${API_BASE}/admin/audit-logs`;
 
 // Set this to the actual chatbot query endpoint (it may be a different API Gateway).
 // POST /query is public (the student widget uses it), so no admin token is sent.
-const CHAT_TEST_ENDPOINT = 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com/query';
+const CHAT_TEST_ENDPOINT = ADMIN_CONFIG.chatEndpoint || `${API_BASE}/query`;
 let feedbackRecords = [];
 let documentsCache = [];
 
@@ -1126,7 +1130,7 @@ function setFailed(id, message){
 }
 
 async function runPipeline(id, file){
-  const contentType = file.type || 'application/octet-stream';
+  let contentType = file.type || 'application/octet-stream';
 
   // Step 1: ask our backend for a presigned S3 upload URL.
   // This call is admin-only, so it carries the admin token via authFetch.
@@ -1134,13 +1138,17 @@ async function runPipeline(id, file){
   try {
     setStage(id, 'Requesting upload URL', 10);
     const res = await authFetch(
-      `${API_BASE}/upload-url?filename=${encodeURIComponent(file.name)}&contentType=${encodeURIComponent(contentType)}`
+      `${API_BASE}/upload-url?filename=${encodeURIComponent(file.name)}&contentType=${encodeURIComponent(contentType)}&size=${file.size}`
     );
     if(!res.ok){
       const body = await res.json().catch(()=>({}));
       throw new Error(body.error || `Request failed (${res.status})`);
     }
-    ({ uploadUrl, key } = await res.json());
+    const signed = await res.json();
+    ({ uploadUrl, key } = signed);
+    // The server may normalise the type (e.g. a blank browser type becomes
+    // application/pdf); the PUT must send exactly the type that was signed.
+    if(signed.contentType) contentType = signed.contentType;
   } catch (err) {
     if(err instanceof AuthError){ setFailed(id, 'Session expired. Sign in again and retry the upload.'); return; }
     setFailed(id, 'Could not get upload URL: ' + err.message);
