@@ -257,6 +257,8 @@ def _render(root, title):
             elif name == "table":
                 flush()
                 add(_table_md(ch))
+            elif name == "a" and (_clean(ch.get_text()).upper().startswith("VIEW ") and len(_clean(ch.get_text())) <= 30 or _clean(ch.get_text()).upper() == "READ MORE"):
+                continue
             elif name in _PARAGRAPHS:
                 flush()
                 add(_clean(ch.get_text()))
