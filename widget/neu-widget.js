@@ -39,7 +39,7 @@
 
   const DEFAULT_CONFIG = {
     apiBase: 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com',
-    botName: 'Neu',
+    botName: 'Neubie',
     subtitle: 'New Era University assistant',
     placeholder: 'Message Neubie...',
     faqs: Array.from(quickQuestionLabels.keys()),
@@ -240,7 +240,7 @@
         <header class="neu-panel__header">
           <div class="neu-panel__avatar"><img src="${escapeHtml(mascotHeadUrl)}" alt="" width="32" height="32"></div>
           <div class="neu-panel__title">
-            <b class="neu-panel__name">Ask ${escapeHtml(config.botName)}</b>
+            <b class="neu-panel__name">${escapeHtml(config.botName)}</b>
             <div class="neu-panel__status"><i></i> ${escapeHtml(config.subtitle)}</div>
           </div>
           <button class="neu-theme-toggle" type="button" role="switch" aria-checked="true"
