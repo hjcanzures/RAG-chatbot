@@ -286,98 +286,91 @@
       .replace(/'/g, '&#39;');
   }
 
-  /**
-   * Minimal markdown: escapes HTML first, then re-introduces only
-   * **bold** and "- " bullet lists. No links, images, or raw HTML are ever
-   * produced, so model/server output cannot inject markup.
-   */
-  function renderMarkdown(text) {
-    const escaped = escapeHtml(text);
-    const withBold = escaped.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  
+    /**
+     * Minimal formatting:
+     * - Escapes HTML first for security.
+     * - Supports **bold** and "- " bullet lists.
+     * - Automatically converts plain-text HTTP/HTTPS URLs
+     *   into clickable links.
+     */
+    function renderMarkdown(text) {
+      const escaped = escapeHtml(text);
 
-    let html = '';
-    let inList = false;
-    let paragraph = [];
+      // Convert plain-text URLs into safe clickable links.
+      const withLinks = escaped.replace(
+        /https?:\/\/[^\s<]+/g,
+        (match) => {
+          const trailing = match.match(/[.,!?;:)\]]+$/);
+          const url = trailing
+            ? match.slice(0, -trailing[0].length)
+            : match;
+          const punctuation = trailing ? trailing[0] : '';
 
-    function flushParagraph() {
-      if (paragraph.length) {
-        html += `<p>${paragraph.join('<br>')}</p>`;
-        paragraph = [];
-      }
-    }
+          try {
+            const parsed = new URL(url);
 
-    for (const line of withBold.split('\n')) {
-      const trimmed = line.trim();
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+              return match;
+            }
 
-      if (trimmed.startsWith('- ')) {
-        flushParagraph();
-        if (!inList) {
-          html += '<ul>';
-          inList = true;
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${punctuation}`;
+          } catch {
+            return match;
+          }
         }
-        html += `<li>${trimmed.slice(2)}</li>`;
-        continue;
+      );
+
+      const withBold = withLinks.replace(
+        /\*\*(.+?)\*\*/g,
+        '<b>$1</b>'
+      );
+
+      let html = '';
+      let inList = false;
+      let paragraph = [];
+
+      function flushParagraph() {
+        if (paragraph.length) {
+          html += `<p>${paragraph.join('<br>')}</p>`;
+          paragraph = [];
+        }
       }
 
-      if (inList) {
-        html += '</ul>';
-        inList = false;
+      for (const line of withBold.split('\n')) {
+        const trimmed = line.trim();
+
+        if (trimmed.startsWith('- ')) {
+          flushParagraph();
+
+          if (!inList) {
+            html += '<ul>';
+            inList = true;
+          }
+
+          html += `<li>${trimmed.slice(2)}</li>`;
+          continue;
+        }
+
+        if (inList) {
+          html += '</ul>';
+          inList = false;
+        }
+
+        if (trimmed === '') {
+          flushParagraph();
+        } else {
+          paragraph.push(trimmed);
+        }
       }
 
-      if (trimmed === '') {
-        flushParagraph();
-      } else {
-        paragraph.push(trimmed);
-      }
+      if (inList) html += '</ul>';
+
+      flushParagraph();
+
+      return html || '<p></p>';
     }
 
-    if (inList) html += '</ul>';
-    flushParagraph();
-
-    return html || '<p></p>';
-  }
-
-  /** Random per-page-load ID that groups one visitor's ratings. Kept in memory only. */
-  function createSessionId() {
-    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-      return window.crypto.randomUUID();
-    }
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-    });
-  }
-
-  function sanitizeUserInput(text) {
-    return String(text).replace(CONTROL_CHARS, '').trim();
-  }
-
-  /** Unique, trimmed, length-capped filenames from an untrusted `sources` value. */
-  function extractSourceNames(sources) {
-    if (!Array.isArray(sources)) return [];
-    const names = [];
-    for (const source of sources) {
-      const name =
-        source && typeof source.filename === 'string'
-          ? source.filename.replace(CONTROL_CHARS, '').trim().slice(0, MAX_SOURCE_NAME_CHARS)
-          : '';
-      if (name && !names.includes(name)) names.push(name);
-      if (names.length >= MAX_SOURCES) break;
-    }
-    return names;
-  }
-
-  /** Picks a user-facing message for a failed HTTP response. */
-  function describeHttpError(status, data) {
-    if (status === 429) {
-      return 'Neu is getting a lot of questions right now. Please try again in a moment.';
-    }
-    const serverMessage = data && typeof data.error === 'string' ? data.error : '';
-    if (status >= 400 && status < 500 && serverMessage && serverMessage.length <= MAX_SERVER_ERROR_CHARS) {
-      return serverMessage;
-    }
-    return `Something went wrong (${status}). Try again in a moment.`;
-  }
 
   /* ------------------------------------------------------------------ *
    * Widget
