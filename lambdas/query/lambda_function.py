@@ -1,4 +1,5 @@
 import concurrent.futures
+import datetime
 import hashlib
 import itertools
 import json
@@ -65,6 +66,7 @@ SAMPLE_DATA_LABEL = "[SAMPLE DATA]"
 # Stored with each cached answer; a cached answer is only served when this
 # matches. Bump it whenever SYSTEM_PROMPT or answer labelling changes, so old
 # answers written under the previous rules are regenerated instead of reused.
+ANSWER_RULES_VERSION = "2026-12-08-current-date"
 ANSWER_RULES_VERSION = "2026-12-04-sample-data"
 
 # Questions Neubie could not answer are logged as one "UNANSWERED {json}" line
@@ -1072,6 +1074,23 @@ def _embed_query(text):
     return result["embeddings"][0]
 
 
+def _date_rules():
+    """Claude has no clock, so tell it today's date (Philippine time) on every
+    request, plus how to treat dates in the context that are already past."""
+    today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8)))
+    return (
+        "\n\nCURRENT DATE:\n"
+        f"- Today is {today.strftime('%B %d, %Y')} (Philippine time).\n"
+        "- If the context gives a date or deadline that is earlier than today "
+        "(for example an enrollment or admission start date), do not present it "
+        "as upcoming. Clearly say that date has already passed and that the "
+        "schedule may have changed.\n"
+        "- Still share the steps or details that do not depend on that date, "
+        "then tell the student to confirm the latest schedule with the relevant "
+        "NEU office.\n"
+    )
+
+
 def _generate_answer(question, context_block, history=None):
     # Earlier turns go in as plain messages; the retrieved context is attached
     # only to the latest user message.
@@ -1085,7 +1104,7 @@ def _generate_answer(question, context_block, history=None):
         body=json.dumps({
             "anthropic_version": "bedrock-2023-05-31",
             "max_tokens": 500,
-            "system": SYSTEM_PROMPT,
+            "system": SYSTEM_PROMPT + _date_rules(),
             "messages": messages,
         }),
         contentType="application/json",
