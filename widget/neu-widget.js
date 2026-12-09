@@ -30,17 +30,19 @@
    * Config
    * ------------------------------------------------------------------ */
 
+  const quickQuestionLabels = new Map([
+    ['What programs does NEU offer?', 'Programs'],
+    ['How do I apply for admission?', 'How to apply'],
+    ['What are the enrollment requirements?', 'Enrollment requirements'],
+    ['Where can I find tuition and fees?', 'Tuition & fees'],
+  ]);
+
   const DEFAULT_CONFIG = {
     apiBase: 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com',
     botName: 'Neubie',
     subtitle: 'New Era University assistant',
     placeholder: 'Message Neubie...',
-    faqs: [
-      'What programs does NEU offer?',
-      'How do I apply for admission?',
-      'What are the enrollment requirements?',
-      'Where can I find tuition and fees?',
-    ],
+    faqs: Array.from(quickQuestionLabels.keys()),
     networkErrorMessage: "Couldn't reach Neu right now. Check your connection and try again.",
     supportUrl: 'https://neu.edu.ph/main/contact-us',
 
@@ -102,35 +104,44 @@
     <svg class="neu-mascot" viewBox="0 0 140 184" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="neu-mascot-metal" x1="40" y1="100" x2="100" y2="160" gradientUnits="userSpaceOnUse">
-          <stop stop-color="#f4f8ff"/><stop offset="0.5" stop-color="#c5d4ec"/><stop offset="1" stop-color="#8da4c8"/>
+          <stop stop-color="#ffffff"/><stop offset=".27" stop-color="#eaf3ff"/>
+          <stop offset=".63" stop-color="#8cadd9"/><stop offset="1" stop-color="#466590"/>
         </linearGradient>
+        <linearGradient id="neu-mascot-shell-depth" x2="1" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#647fa8"/><stop offset=".55" stop-color="#283f66"/><stop offset="1" stop-color="#111f38"/>
+        </linearGradient>
+        <radialGradient id="neu-mascot-hand" cx="32%" cy="25%" r="78%">
+          <stop stop-color="#fff"/><stop offset=".52" stop-color="#d3e5ff"/><stop offset="1" stop-color="#7695bf"/>
+        </radialGradient>
         <radialGradient id="neu-mascot-screen" cx="40%" cy="15%" r="90%">
           <stop stop-color="#243a66"/><stop offset="0.6" stop-color="#101f42"/><stop offset="1" stop-color="#09142d"/>
         </radialGradient>
       </defs>
       <g class="neu-mascot__leg neu-mascot__leg--left">
         <rect x="47" y="145" width="17" height="26" rx="8" fill="#162b50" stroke="#b8cbe7" stroke-width="3"/>
-        <path d="M44 166h23v11H39v-4q0-7 5-7Z" fill="#e3edfc" stroke="#89a7d4" stroke-width="2"/>
+        <path d="M44 166h23v11H39v-4q0-7 5-7Z" fill="url(#neu-mascot-hand)" stroke="#89a7d4" stroke-width="2"/>
       </g>
       <g class="neu-mascot__leg neu-mascot__leg--right">
         <rect x="76" y="145" width="17" height="26" rx="8" fill="#162b50" stroke="#b8cbe7" stroke-width="3"/>
-        <path d="M73 166h23q5 0 5 7v4H73v-11Z" fill="#e3edfc" stroke="#89a7d4" stroke-width="2"/>
+        <path d="M73 166h23q5 0 5 7v4H73v-11Z" fill="url(#neu-mascot-hand)" stroke="#89a7d4" stroke-width="2"/>
       </g>
       <g class="neu-mascot__arm neu-mascot__arm--left">
         <path d="M38 109 24 130" stroke="#90a9cf" stroke-width="14" stroke-linecap="round"/>
         <path d="M38 109 24 130" stroke="#e3edfc" stroke-width="8" stroke-linecap="round"/>
-        <circle cx="21" cy="137" r="10" fill="#e3edfc" stroke="#8da7ce" stroke-width="2"/>
+        <circle cx="21" cy="137" r="10" fill="url(#neu-mascot-hand)" stroke="#8da7ce" stroke-width="2"/>
         <path d="M17 136v4m5-4v5" stroke="#9bb4da" stroke-width="2" stroke-linecap="round"/>
       </g>
       <g class="neu-mascot__arm neu-mascot__arm--right">
         <path d="m102 109 14 21" stroke="#90a9cf" stroke-width="14" stroke-linecap="round"/>
         <path d="m102 109 14 21" stroke="#e3edfc" stroke-width="8" stroke-linecap="round"/>
-        <circle cx="119" cy="137" r="10" fill="#e3edfc" stroke="#8da7ce" stroke-width="2"/>
+        <circle cx="119" cy="137" r="10" fill="url(#neu-mascot-hand)" stroke="#8da7ce" stroke-width="2"/>
         <path d="M115 136v4m5-4v5" stroke="#9bb4da" stroke-width="2" stroke-linecap="round"/>
       </g>
       <rect x="58" y="86" width="24" height="19" rx="7" fill="#172d51" stroke="#92afd7" stroke-width="2"/>
+      <rect x="40" y="102" width="70" height="57" rx="23" fill="url(#neu-mascot-shell-depth)" stroke="#718db6" stroke-width="1.5"/>
       <rect x="36" y="99" width="68" height="56" rx="22" fill="url(#neu-mascot-metal)" stroke="#dce9fc" stroke-width="2"/>
-      <rect x="45" y="108" width="50" height="34" rx="13" fill="#142746" stroke="#7197cd" stroke-width="1.5"/>
+      <path d="M42 116q3-10 15-12h20" stroke="#fff" opacity=".72" stroke-width="2" stroke-linecap="round"/>
+      <rect x="45" y="108" width="50" height="34" rx="13" fill="url(#neu-mascot-screen)" stroke="#7197cd" stroke-width="1.5"/>
       <path d="M62 132v-15l16 15v-15" stroke="#80b8ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
       <circle class="neu-mascot__light" cx="70" cy="148" r="3" fill="#70d4ff"/>
       <g class="neu-mascot__head">
@@ -210,7 +221,7 @@
     const faqButtons = (Array.isArray(config.faqs) ? config.faqs : [])
       .filter((question) => typeof question === 'string' && question.trim() && question.length <= config.maxQueryChars)
       .slice(0, 4)
-      .map((question) => `<button class="neu-faq__button" type="button">${escapeHtml(question)}</button>`)
+      .map((question) => `<button class="neu-faq__button" type="button" data-question="${escapeHtml(question)}">${escapeHtml(quickQuestionLabels.get(question) || question)}</button>`)
       .join('');
 
     return `
@@ -229,7 +240,7 @@
         <header class="neu-panel__header">
           <div class="neu-panel__avatar"><img src="${escapeHtml(mascotHeadUrl)}" alt="" width="32" height="32"></div>
           <div class="neu-panel__title">
-            <b class="neu-panel__name">Ask ${escapeHtml(config.botName)}</b>
+            <b class="neu-panel__name">${escapeHtml(config.botName)}</b>
             <div class="neu-panel__status"><i></i> ${escapeHtml(config.subtitle)}</div>
           </div>
           <button class="neu-theme-toggle" type="button" role="switch" aria-checked="true"
@@ -252,6 +263,7 @@
           <textarea class="neu-input" rows="1"
                     maxlength="${Number(config.maxQueryChars) || 500}"
                     autocomplete="off"
+                    enterkeyhint="send"
                     placeholder="${escapeHtml(config.placeholder)}"
                     aria-label="Your message"></textarea>
           <button class="neu-send" type="button" aria-label="Send message">
@@ -387,18 +399,53 @@
     const inputEl = $('.neu-input');
     const sendButton = $('.neu-send');
 
-    // Follow the visible screen when a mobile keyboard resizes or pans it.
+    let restingViewportHeight = 0;
+    let viewportWidth = 0;
+    let keyboardOpen = false;
+
+    // Fixed positioning uses layout coordinates. The keyboard can shrink and
+    // pan the visual viewport independently of the layout viewport.
     function syncViewport() {
       const viewport = window.visualViewport;
-      const height = viewport ? viewport.height : window.innerHeight;
-      const bottom = viewport ? Math.max(0, window.innerHeight - height - viewport.offsetTop) : 0;
+      const layoutHeight = document.documentElement?.clientHeight || window.innerHeight;
+      const offsetTop = viewport?.offsetTop || 0;
+      const top = Math.min(layoutHeight, Math.max(0, offsetTop));
+      const visibleBottom = Math.min(layoutHeight, offsetTop + (viewport?.height || layoutHeight));
+      // Safari can briefly report an out-of-range viewport during rotation.
+      if (visibleBottom <= top) return;
+      const height = Math.max(0, visibleBottom - top);
+      const bottom = layoutHeight - visibleBottom;
+      const width = document.documentElement?.clientWidth || window.innerWidth;
+      const isEditing = document.activeElement === inputEl;
+      // Compare visible heights so keyboard dismissal restores the reading
+      // layout even when Android leaves the textarea focused.
+      if (!restingViewportHeight || Math.abs(width - viewportWidth) > 64) {
+        restingViewportHeight = height;
+        viewportWidth = width;
+      }
+      keyboardOpen = (isEditing || keyboardOpen) && restingViewportHeight - height >= 100;
+      if (!isEditing && !keyboardOpen) restingViewportHeight = height;
+      const keepFollowing = root.classList.contains('neu-widget--open') && shouldFollowConversation();
       root.style.setProperty('--neu-visible-height', `${height}px`);
       root.style.setProperty('--neu-keyboard-bottom', `${bottom}px`);
+      root.classList.toggle('neu-widget--compact', height < 400);
+      root.classList.toggle('neu-widget--keyboard-open', keyboardOpen);
+      if (keepFollowing) scrollToBottom();
     }
     syncViewport();
     window.addEventListener('resize', syncViewport);
     window.visualViewport?.addEventListener('resize', syncViewport);
     window.visualViewport?.addEventListener('scroll', syncViewport);
+
+    // Safari can report its final viewport after the keyboard transition.
+    let viewportSettles = [];
+    function syncAfterFocusChange() {
+      viewportSettles.forEach(id => clearTimeout(id));
+      syncViewport();
+      viewportSettles = [100, 300, 600].map(ms => setTimeout(syncViewport, ms));
+    }
+    inputEl.addEventListener('focus', syncAfterFocusChange);
+    inputEl.addEventListener('blur', syncAfterFocusChange);
 
     const state = {
       isOpen: false,
@@ -443,9 +490,10 @@
           }
           state.greetingPeriod = greeting.period;
         }
-        if (window.matchMedia?.('(pointer: coarse)').matches) closeButton.focus({ preventScroll: true });
+        if (window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches) closeButton.focus({ preventScroll: true });
         else inputEl.focus({ preventScroll: true });
       } else {
+        state.finishReveal?.();
         stopReading();
         launcher.focus();
       }
@@ -459,10 +507,15 @@
     launcher.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'mouse') {
         const bounds = launcher.getBoundingClientRect();
-        launcher.style.setProperty('--neu-gaze-x', `${Math.max(-3, Math.min(3, (event.clientX - bounds.left - bounds.width / 2) / 12))}deg`);
+        const turn = Math.max(-1, Math.min(1, (event.clientX - bounds.left) / (bounds.width / 2) - 1));
+        launcher.style.setProperty('--neu-gaze-x', `${turn * 3}deg`);
+        launcher.style.setProperty('--neu-mascot-turn', `${turn * 13}deg`);
       }
     });
-    launcher.addEventListener('pointerleave', () => launcher.style.setProperty('--neu-gaze-x', '0deg'));
+    launcher.addEventListener('pointerleave', () => {
+      launcher.style.setProperty('--neu-gaze-x', '0deg');
+      launcher.style.setProperty('--neu-mascot-turn', '0deg');
+    });
     launcher.addEventListener('click', () => setOpen(!state.isOpen));
     closeButton.addEventListener('click', () => setOpen(false));
     themeToggle.addEventListener('click', () => {
@@ -485,6 +538,10 @@
 
     function isNearBottom() {
       return !(messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 48);
+    }
+
+    function shouldFollowConversation() {
+      return Boolean(messagesEl.querySelector('.neu-msg')) && isNearBottom();
     }
 
     function createMessage(modifier) {
@@ -712,11 +769,75 @@
       message.appendChild(controls);
     }
 
-    function addBotMessage(text, sources, options = {}) {
+    function revealReply(bubble, message, follow) {
+      if (!state.isOpen || typeof window.requestAnimationFrame !== 'function' ||
+          window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+      // Reveal text in the escaped markup so lists and emphasis keep their structure.
+      const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
+      const parts = [];
+      const wordTimes = [];
+      let elapsed = 0;
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const text = node.nodeValue;
+        const firstWord = wordTimes.length;
+        const ends = [];
+        for (const match of text.matchAll(/\S+\s*/gu)) {
+          ends.push(match.index + match[0].length);
+          wordTimes.push(elapsed);
+          elapsed += /[.!?]$/.test(match[0].trimEnd()) ? 105 : 55;
+        }
+        if (ends.length) parts.push({ node, text, ends, firstWord });
+      }
+      const wordCount = wordTimes.length;
+      if (wordCount < 2) return;
+
+      const speed = Math.max(1, wordTimes[wordCount - 1] / 9000);
+      return new Promise(resolve => {
+        let frame;
+        let started;
+        let rendered = 0;
+        function finish() {
+          window.cancelAnimationFrame(frame);
+          for (const part of parts) part.node.nodeValue = part.text;
+          message.removeAttribute('aria-busy');
+          state.finishReveal = null;
+          resolve();
+        }
+        function tick(now) {
+          started ??= now;
+          const elapsed = (now - started) * speed;
+          let count = rendered;
+          while (count < wordCount && wordTimes[count] <= elapsed) count++;
+          if (count !== rendered) {
+            const keepFollowing = follow && (rendered === 0 || isNearBottom());
+            for (const { node, text, ends, firstWord } of parts) {
+              const visible = count - firstWord;
+              node.nodeValue = visible <= 0 ? '' : text.slice(0, ends[Math.min(visible, ends.length) - 1]);
+            }
+            rendered = count;
+            if (keepFollowing) scrollToBottom();
+          }
+          if (count >= wordCount) finish();
+          else frame = window.requestAnimationFrame(tick);
+        }
+        state.finishReveal = finish;
+        message.setAttribute('aria-busy', 'true');
+        for (const part of parts) part.node.nodeValue = '';
+        frame = window.requestAnimationFrame(tick);
+      });
+    }
+
+    async function addBotMessage(text, sources, options = {}) {
       const message = createMessage('bot');
       const bubble = createBubble();
       bubble.innerHTML = renderMarkdown(text); // renderMarkdown escapes everything first
       message.appendChild(bubble);
+      messagesEl.appendChild(message);
+      const reveal = revealReply(bubble, message, options.follow !== false);
+      if (reveal) await reveal;
+      const follow = options.follow !== false && (!reveal || isNearBottom());
 
       const names = extractSourceNames(sources);
       if (options.query) {
@@ -725,8 +846,7 @@
         if (requiresSupport) addSupportLink(message);
       }
 
-      messagesEl.appendChild(message);
-      if (options.follow !== false) scrollToBottom();
+      if (follow) scrollToBottom();
       return message;
     }
 
@@ -759,7 +879,7 @@
     function showTyping() {
       const typing = document.createElement('div');
       typing.className = 'neu-typing';
-      typing.textContent = 'Neu is thinking';
+      typing.innerHTML = '<span class="neu-typing__dots" aria-hidden="true"><i></i><i></i><i></i></span>Neubie is thinking';
       typing.setAttribute('role', 'status');
       messagesEl.appendChild(typing);
       scrollToBottom();
@@ -773,7 +893,7 @@
     /* ---------- Input ---------- */
 
     function autoGrowInput() {
-      const follow = isNearBottom();
+      const follow = shouldFollowConversation();
       inputEl.style.height = 'auto';
       inputEl.style.height = `${Math.min(inputEl.scrollHeight + 2, INPUT_MAX_HEIGHT_PX)}px`;
       sendButton.disabled = state.isSending || !sanitizeUserInput(inputEl.value);
@@ -863,8 +983,9 @@
           addErrorMessage('Neu sent back something unexpected. Please try again.', true, follow);
         } else {
           const answer = data.answer.slice(0, MAX_ANSWER_CHARS);
-          addBotMessage(answer, data.sources, { query: text, data, follow });
           if (!data.blocked) react('answer');
+          clearTimeout(timeoutId);
+          await addBotMessage(answer, data.sources, { query: text, data, follow });
 
           // Save the turn as a user/assistant pair so history always starts
           // with a user turn and alternates. Blocked turns are left out so
@@ -902,7 +1023,12 @@
     });
     if (faqSection) {
       faqSection.querySelectorAll('.neu-faq__button').forEach((button) => {
-        button.addEventListener('click', () => sendMessage(button.textContent));
+        // Keep the layout steady until a tap becomes a click. Sending the
+        // prompt then moves focus to the conversation and dismisses the keyboard.
+        button.addEventListener('pointerdown', (event) => {
+          if (document.activeElement === inputEl) event.preventDefault();
+        });
+        button.addEventListener('click', () => sendMessage(button.getAttribute('data-question')));
       });
     }
     inputEl.addEventListener('input', autoGrowInput);

@@ -2,6 +2,7 @@
 import argparse
 import json
 import logging
+import re
 import shutil
 from collections import Counter
 from datetime import date, datetime, timezone
@@ -141,6 +142,9 @@ def main():
             continue
         if len(doc["body"]) < config.MIN_CONTENT_CHARS:
             record_problem(page.url, "skipped", "Too little text after cleaning")
+            continue
+        if re.search(r"page not found|doesn't exist or has been moved", doc["body"], re.I) and len(doc["body"]) < 600:
+            record_problem(page.url, "skipped", "Soft 404 (Page Not Found)")
             continue
         if page.kind == "pdf":
             stats["pdfs"] += 1

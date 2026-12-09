@@ -23,6 +23,14 @@ class Element {
       for (const name of ['neu-launcher', 'neu-hint__text', 'neu-panel__close', 'neu-theme-toggle', 'neu-messages', 'neu-faqs', 'neu-input', 'neu-send']) {
         const element = new Element(); element.className = name; this.appendChild(element);
       }
+      const faqs = this.querySelector('.neu-faqs');
+      for (const match of value.matchAll(/<button class="neu-faq__button" type="button" data-question="([^"]*)">([^<]*)<\/button>/g)) {
+        const button = new Element();
+        button.className = 'neu-faq__button';
+        button.setAttribute('data-question', match[1].replaceAll('&amp;', '&'));
+        button.textContent = match[2].replaceAll('&amp;', '&');
+        faqs.appendChild(button);
+      }
     }
   }
   get innerHTML() { return this.html; }
@@ -56,7 +64,7 @@ function setup(data = { answer: 'Admissions answer', sources: [{ filename: 'guid
   const timers = new Map(); let timerId = 0;
   const context = {
     window: { innerWidth: 1024, innerHeight: 768, addEventListener() {}, ...options.window, NeuWidgetConfig: { hintMessages: ['Ask Neubie'], minSendIntervalMs: 0, ...options.config } },
-    document: { body, readyState: 'complete', baseURI: 'http://localhost:8000/demo.html', createElement: () => new Element() },
+    document: { body, readyState: 'complete', baseURI: 'http://localhost:8000/demo.html', createElement: () => new Element(), get activeElement() { return options.getActiveElement?.() || null; }, ...options.document },
     navigator: options.navigator || {},
     console: { error() {} }, URL, AbortController, setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }, setInterval() {},
     CustomEvent: class { constructor(type, init) { this.type = type; Object.assign(this, init); } },
@@ -80,6 +88,23 @@ function setup(data = { answer: 'Admissions answer', sources: [{ filename: 'guid
   } };
 }
 
+test('each short quick question sends its full prompt', async () => {
+  for (const [label, prompt] of [
+    ['Programs', 'What programs does NEU offer?'],
+    ['How to apply', 'How do I apply for admission?'],
+    ['Enrollment requirements', 'What are the enrollment requirements?'],
+    ['Tuition & fees', 'Where can I find tuition and fees?'],
+  ]) {
+    const ui = setup();
+    await ui.root.querySelector('.neu-launcher').click();
+    const button = ui.root.querySelectorAll('.neu-faq__button').find(item => item.textContent === label);
+    assert.ok(button, label);
+    await button.click();
+    assert.equal(JSON.parse(ui.calls[0].init.body).query, prompt);
+    assert.equal(ui.root.querySelector('.neu-msg--user').querySelector('.neu-bubble').textContent, prompt);
+  }
+});
+
 test('visible viewport tracks keyboard resize and pan without negative bottom offsets', () => {
   const listeners = {};
   const viewport = { height: 700, offsetTop: 0, addEventListener(name, fn) { listeners[name] = fn; } };
@@ -89,12 +114,68 @@ test('visible viewport tracks keyboard resize and pan without negative bottom of
   listeners.resize();
   assert.equal(ui.root.style['--neu-visible-height'], '340px');
   assert.equal(ui.root.style['--neu-keyboard-bottom'], '360px');
+  assert.equal(ui.root.classList.contains('neu-widget--compact'), true);
   viewport.offsetTop = 30;
   listeners.scroll();
   assert.equal(ui.root.style['--neu-keyboard-bottom'], '330px');
+  viewport.offsetTop = -12;
+  listeners.scroll();
+  assert.equal(ui.root.style['--neu-visible-height'], '328px');
+  assert.equal(ui.root.style['--neu-keyboard-bottom'], '372px');
+  viewport.offsetTop = 0;
   viewport.height = 700;
   listeners.resize();
   assert.equal(ui.root.style['--neu-keyboard-bottom'], '0px');
+  assert.equal(ui.root.classList.contains('neu-widget--compact'), false);
+});
+
+test('keyboard layout resize avoids double offset, including late focus measurements', async () => {
+  const layout = { clientHeight: 800 };
+  const viewport = { height: 800, offsetTop: 0, addEventListener() {} };
+  const ui = setup(undefined, {
+    window: { innerHeight: 800, visualViewport: viewport },
+    document: { documentElement: layout },
+  });
+  const input = ui.root.querySelector('.neu-input');
+  await input.emit('focus', {});
+  layout.clientHeight = viewport.height = 320;
+  ui.finishReactions();
+  assert.equal(ui.root.style['--neu-visible-height'], '320px');
+  assert.equal(ui.root.style['--neu-keyboard-bottom'], '0px');
+
+  await input.emit('blur', {});
+  layout.clientHeight = viewport.height = 800;
+  ui.finishReactions();
+  assert.equal(ui.root.style['--neu-visible-height'], '800px');
+  assert.equal(ui.root.classList.contains('neu-widget--compact'), false);
+});
+
+test('keyboard height restores the reading layout even when the composer retains focus', async () => {
+  for (const resizesLayout of [false, true]) {
+    const listeners = {};
+    const layout = { clientHeight: 800, clientWidth: 390 };
+    const viewport = { height: 800, addEventListener(name, callback) {
+      listeners[name] = callback;
+    } };
+    let activeElement;
+    const ui = setup(undefined, {
+      document: { documentElement: layout },
+      getActiveElement: () => activeElement,
+      window: { visualViewport: viewport },
+    });
+    const input = ui.root.querySelector('.neu-input');
+    activeElement = input;
+    await input.emit('focus', {});
+    viewport.height = 480;
+    if (resizesLayout) layout.clientHeight = 480;
+    listeners.resize();
+    assert.equal(ui.root.classList.contains('neu-widget--keyboard-open'), true);
+    assert.equal(ui.root.style['--neu-keyboard-bottom'], resizesLayout ? '0px' : '320px');
+
+    layout.clientHeight = viewport.height = 800;
+    listeners.resize();
+    assert.equal(ui.root.classList.contains('neu-widget--keyboard-open'), false);
+  }
 });
 
 test('greeting has no rating; a successful reply has two accessible rating controls', async () => {
@@ -108,6 +189,30 @@ test('greeting has no rating; a successful reply has two accessible rating contr
   assert.equal(ui.root.events[0].detail.sources[0], 'guide.pdf');
   assert.equal(reply.querySelector('.neu-feedback').getAttribute('aria-label'), 'Rate this answer');
   assert.equal(reply.querySelector('.neu-support'), null);
+});
+
+test('viewport and composer changes keep the welcome at the top and follow an active conversation', async () => {
+  let resize;
+  const viewport = { height: 800, addEventListener(name, callback) {
+    if (name === 'resize') resize = callback;
+  } };
+  const ui = setup(undefined, { window: { innerHeight: 800, visualViewport: viewport } });
+  await ui.root.querySelector('.neu-launcher').click();
+  const messages = ui.root.querySelector('.neu-messages');
+  Object.assign(messages, { scrollHeight: 360, clientHeight: 320, scrollTop: 0 });
+
+  viewport.height = 460;
+  resize();
+  const input = ui.root.querySelector('.neu-input');
+  input.value = 'How do I enroll?';
+  await input.emit('input', {});
+  assert.equal(messages.scrollTop, 0);
+
+  await ui.send();
+  messages.scrollTop = 40;
+  viewport.height = 800;
+  resize();
+  assert.equal(messages.scrollTop, 360);
 });
 
 test('rating changes keep the same response ID and expose support for a downvote', async () => {
