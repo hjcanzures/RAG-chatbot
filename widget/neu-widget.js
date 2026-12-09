@@ -40,6 +40,7 @@
   const DEFAULT_CONFIG = {
     apiBase: 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com',
     botName: 'Neubie',
+    chatName: 'AskNEU',
     subtitle: 'New Era University assistant',
     placeholder: 'Message Neubie...',
     faqs: Array.from(quickQuestionLabels.keys()),
@@ -188,31 +189,32 @@
 
   function getTimeGreeting(date = new Date()) {
     const hour = date.getHours();
+    const message = `Hi, I’m ${config.botName}, your ${config.chatName} assistant. How can I help?`;
     if (hour >= 5 && hour < 12) {
       return {
         period: 'morning',
         title: 'Good morning!',
-        message: 'The day is full of possibilities—what can I help you discover at NEU?',
+        message,
       };
     }
     if (hour >= 12 && hour < 17) {
       return {
         period: 'afternoon',
         title: 'Good afternoon!',
-        message: 'Taking a quick pause? I’m ready to help with your NEU questions.',
+        message,
       };
     }
     if (hour >= 17 && hour < 21) {
       return {
         period: 'evening',
         title: 'Good evening!',
-        message: 'Whether you’re planning ahead or wrapping up, what would you like to know?',
+        message,
       };
     }
     return {
       period: 'night',
       title: 'Good night, night owl!',
-      message: 'I’m here to help you find your next NEU answer.',
+      message,
     };
   }
 
@@ -226,8 +228,8 @@
 
     return `
       <button class="neu-launcher" type="button"
-              aria-label="Open chat with ${escapeHtml(config.botName)}"
-              aria-expanded="false" aria-controls="${PANEL_ID}" title="Click to chat">
+              aria-label="Open ${escapeHtml(config.chatName)} chat"
+              aria-expanded="false" aria-controls="${PANEL_ID}" title="Open ${escapeHtml(config.chatName)} chat">
         ${ROBOT_SVG}
       </button>
 
@@ -236,11 +238,11 @@
       </div>
 
       <section class="neu-panel" id="${PANEL_ID}" role="dialog"
-               aria-label="Chat with ${escapeHtml(config.botName)}">
+               aria-label="${escapeHtml(config.chatName)} chat">
         <header class="neu-panel__header">
           <div class="neu-panel__avatar"><img src="${escapeHtml(mascotHeadUrl)}" alt="" width="32" height="32"></div>
           <div class="neu-panel__title">
-            <b class="neu-panel__name">${escapeHtml(config.botName)}</b>
+            <b class="neu-panel__name">${escapeHtml(config.chatName)}</b>
             <div class="neu-panel__status"><i></i> ${escapeHtml(config.subtitle)}</div>
           </div>
           <button class="neu-theme-toggle" type="button" role="switch" aria-checked="true"
