@@ -6,8 +6,15 @@ import os
 import re
 import time
 import traceback
+from datetime import datetime, timedelta, timezone
 
 import boto3
+
+try:
+    from zoneinfo import ZoneInfo
+    _TZ = ZoneInfo(os.environ.get("TIMEZONE", "Asia/Manila"))
+except Exception:
+    _TZ = timezone(timedelta(hours=8))  # Philippines is UTC+8, no DST
 
 bedrock = boto3.client("bedrock-runtime")
 s3vectors = boto3.client("s3vectors")
@@ -65,7 +72,7 @@ SAMPLE_DATA_LABEL = "[SAMPLE DATA]"
 # Stored with each cached answer; a cached answer is only served when this
 # matches. Bump it whenever SYSTEM_PROMPT or answer labelling changes, so old
 # answers written under the previous rules are regenerated instead of reused.
-ANSWER_RULES_VERSION = "2026-12-04-sample-data"
+ANSWER_RULES_VERSION = "2026-12-09-date-tense"
 
 # Questions Neubie could not answer are logged as one "UNANSWERED {json}" line
 # for the admin panel's unanswered-questions report. Set to "0" to log only the
@@ -83,6 +90,17 @@ FALLBACK_MESSAGE = (
     "Sorry, I couldn't find a reliable answer to that. "
     "Please contact the relevant NEU office directly."
 )
+
+
+def _today_line():
+    """Today's date in Manila time. Lambda runs in UTC, so without the
+    conversion the date would flip at 8 AM Manila time instead of midnight."""
+    return f"Today's date (Asia/Manila): {datetime.now(_TZ):%A, %B %d, %Y}"
+
+
+def _today_key():
+    """Today's date as YYYY-MM-DD in Manila time (used by the answer cache)."""
+    return datetime.now(_TZ).strftime("%Y-%m-%d")
 
 
 def _log_unanswered(reason, question, policies=(), labels=None):
@@ -262,6 +280,47 @@ SYSTEM_PROMPT = (
     "to clarifying questions.\n"
     "- Never show the [SAMPLE DATA] label itself or mention documents or "
     "passages when giving the note.\n"
+    "\n"
+    "DATES AND TENSE:\n"
+    "- Each question begins with a line 'Today's date (Asia/Manila): ...'. "
+    "Use it as the only reference for the current date. Never guess the "
+    "date. Do not mention or quote that line in your answer.\n"
+    "- Compare every date in the context with today's date before writing "
+    "about it.\n"
+    "- If a date is earlier than today, use past tense and clearly communicate "
+    "that it is no longer upcoming. Vary the wording naturally depending on "
+    "the context instead of repeatedly saying 'already passed'. For example, "
+    "use expressions such as 'The deadline was on March 3', "
+    "'The enrollment period has ended', 'The examination date has passed', "
+    "'The event has already taken place', 'The orientation has concluded', "
+    "'The registration period is now closed', or "
+    "'The scheduled activity has concluded'.\n"
+    "- Avoid repetitive expressions such as 'already passed', 'has passed', "
+    "and 'is over'. Choose context-appropriate alternatives while keeping "
+    "the meaning clear.\n"
+    "- Do not tell the student to submit, attend, or prepare for a date or "
+    "activity that has already passed.\n"
+    "- If a date is today or later, use present or future tense (for "
+    "example, 'Enrollment opens on January 5'). A date equal to today is "
+    "happening today.\n"
+    "- For a date range: if today is before the start, use future tense; if "
+    "today is within the range, say it is ongoing; if today is after the "
+    "end, use past tense and communicate that the period has ended.\n"
+    "- If the only available date has passed, say so, and add that the "
+    "schedule for the next term or year is not confirmed. Do not invent a "
+    "new date. Suggest the relevant NEU office for the updated schedule.\n"
+    "- If a date has no year or is unclear, do not assume it has passed or "
+    "is upcoming. Say you cannot confirm and suggest checking with the "
+    "relevant NEU office.\n"
+    "- Apply this to deadlines, enrollment periods, exams, events, "
+    "orientation, and fee due dates. Keep the same tense rules and natural "
+    "wording variations in the student's language (English, Filipino, or Taglish).\n"
+    "- Before generating the final answer, review every date mentioned and verify that its tense matches today's date.\n"
+    "- Never use phrases such as 'starting [date]', 'beginning [date]', 'will start on [date]', or 'you may visit starting [date]' when the specified date is already in the past.\n"
+    "- If an instruction refers to a visit, submission, enrollment, or other activity that was supposed to begin on a past date, rewrite the sentence entirely in past tense. Do not preserve the original future-oriented instructions.\n"
+    "- For example, instead of saying 'You may visit the Admission Office starting June 1, 2026', say 'The scheduled start date for visiting the Admission Office was June 1, 2026.'\n"
+    "- If the provided information contains only a past schedule, clarify that the schedule has already ended or is no longer current, and that the next schedule has not yet been confirmed. Direct students to the relevant NEU office for updated information.\n"
+    "- Do not present outdated enrollment requirements or procedures as confirmed current instructions if their validity cannot be established.\n"
     "\n"
     "SAFETY AND PRIVACY:\n"
     "- Do not disclose private personal information, passwords, credentials, "
@@ -662,6 +721,7 @@ def _cache_lookup(question_vector, matches):
         return None
 
     now = time.time()
+    today = _today_key()
     for c in sorted(candidates, key=lambda c: c.get("distance", 1)):
         distance = c.get("distance", 1)
         if distance > CACHE_MAX_DISTANCE:
@@ -673,6 +733,8 @@ def _cache_lookup(question_vector, matches):
             continue  # retrieved chunks differ or documents changed
         if md.get("rules_version") != ANSWER_RULES_VERSION:
             continue  # written under older answer rules (e.g. no sample-data note)
+        if md.get("answer_date") != today:
+            continue  # written on another day: date tense may now be wrong
         if md.get("answer"):
             print(f"CACHE HIT: distance={round(distance, 3)}")
             return md["answer"]
@@ -697,6 +759,7 @@ def _cache_store(question, question_vector, matches, answer):
                     "answer": answer,
                     "fingerprint": fingerprint,
                     "rules_version": ANSWER_RULES_VERSION,
+                    "answer_date": _today_key(),
                     "created_at": int(time.time()),
                 },
             }],
@@ -1074,8 +1137,10 @@ def _embed_query(text):
 
 def _generate_answer(question, context_block, history=None):
     # Earlier turns go in as plain messages; the retrieved context is attached
-    # only to the latest user message.
+    # only to the latest user message, together with today's date so Claude
+    # can pick the right tense for dates in the context.
     user_message = (
+        f"{_today_line()}\n\n"
         f"Context:\n{context_block}\n\n"
         f"Question: {question}"
     )
@@ -1093,16 +1158,3 @@ def _generate_answer(question, context_block, history=None):
     )
     result = json.loads(resp["body"].read())
     return result["content"][0]["text"]
-
-
-def _response(status_code, body_dict):
-    return {
-        "statusCode": status_code,
-        "headers": {
-            "Content-Type": "application/json",
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "POST,OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type",
-        },
-        "body": json.dumps(body_dict),
-    }

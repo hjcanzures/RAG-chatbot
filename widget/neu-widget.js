@@ -32,7 +32,7 @@
 
   const DEFAULT_CONFIG = {
     apiBase: 'https://amccp1clpb.execute-api.us-east-1.amazonaws.com',
-    botName: 'Neu',
+    botName: 'Neubie',
     subtitle: 'New Era University assistant',
     placeholder: 'Message Neubie...',
     faqs: [
