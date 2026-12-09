@@ -374,6 +374,48 @@
     }
 
 
+  /** Random per-page-load ID that groups one visitor's ratings. Kept in memory only. */
+  function createSessionId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
+
+  function sanitizeUserInput(text) {
+    return String(text).replace(CONTROL_CHARS, '').trim();
+  }
+
+  /** Unique, trimmed, length-capped filenames from an untrusted `sources` value. */
+  function extractSourceNames(sources) {
+    if (!Array.isArray(sources)) return [];
+    const names = [];
+    for (const source of sources) {
+      const name =
+        source && typeof source.filename === 'string'
+          ? source.filename.replace(CONTROL_CHARS, '').trim().slice(0, MAX_SOURCE_NAME_CHARS)
+          : '';
+      if (name && !names.includes(name)) names.push(name);
+      if (names.length >= MAX_SOURCES) break;
+    }
+    return names;
+  }
+
+  /** Picks a user-facing message for a failed HTTP response. */
+  function describeHttpError(status, data) {
+    if (status === 429) {
+      return 'Neu is getting a lot of questions right now. Please try again in a moment.';
+    }
+    const serverMessage = data && typeof data.error === 'string' ? data.error : '';
+    if (status >= 400 && status < 500 && serverMessage && serverMessage.length <= MAX_SERVER_ERROR_CHARS) {
+      return serverMessage;
+    }
+    return `Something went wrong (${status}). Try again in a moment.`;
+  }
+
   /* ------------------------------------------------------------------ *
    * Widget
    * ------------------------------------------------------------------ */
