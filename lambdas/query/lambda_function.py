@@ -326,6 +326,7 @@ SYSTEM_PROMPT = (
     "- Before finalizing, recheck each date in your answer against today's "
     "date and fix any tense that does not match.\n"
     "\n"
+    "\n"
     "SAFETY AND PRIVACY:\n"
     "- Do not disclose private personal information, passwords, credentials, "
     "or confidential records.\n"
@@ -576,7 +577,7 @@ def _build_retrieval_query(question, history):
             body=json.dumps({
                 "anthropic_version": "bedrock-2023-05-31",
                 "max_tokens": 120,
-                "temperature": 0,  # same input -> same rewrite
+                "temperature": 0.7,  # same input -> same rewrite
                 "system": system_prompt,
                 "messages": [
                     {"role": "user", "content": prompt}
@@ -1162,3 +1163,13 @@ def _generate_answer(question, context_block, history=None):
     )
     result = json.loads(resp["body"].read())
     return result["content"][0]["text"]
+
+def _response(status, body):
+    return {
+        "statusCode": status,
+        "headers": {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": "*",
+        },
+        "body": json.dumps(body, ensure_ascii=False),
+    }
