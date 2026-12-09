@@ -497,7 +497,7 @@
       <div class="tool-panel"><h2>Service configuration</h2><div class="status-list"><div class="status-row"><span>Ingestion API base</span><strong id="apiBaseDisplay"></strong></div><div class="status-row"><span>Documents endpoint</span><strong>GET /documents</strong></div><div class="status-row"><span>Feedback endpoint</span><strong>GET /feedback (admin) · POST /feedback (chat widget)</strong></div><div class="status-row"><span>Chat test endpoint</span><strong id="chatEndpointDisplay">Not configured</strong></div></div><p class="tool-note">The endpoint labels describe the expected integration. They do not confirm that the backend routes already exist.</p></div>
       <div class="tool-panel"><h2>Security checklist</h2><div class="status-list"><div class="status-row"><span>Admin authentication</span><strong>API Gateway Lambda authorizer (X-Admin-Token)</strong></div><div class="status-row"><span>Protected routes</span><strong>/upload-url · /documents · GET /feedback</strong></div><div class="status-row"><span>Destructive actions</span><strong>Confirm and audit</strong></div><div class="status-row"><span>Secrets</span><strong>Token lives in SSM Parameter Store, never in this HTML</strong></div></div></div>
     </div>
-    <div class="tool-panel"><div class="feedback-section-head"><h2>Operational reports</h2><span id="systemReportCount">Not loaded</span></div><p>These reports require backend routes. Configure them in the constants at the top of the script when the corresponding Lambda handlers are ready.</p><div id="systemReportStatus" class="empty" role="status">No system reports loaded.</div><div class="admin-table-wrap" id="systemReportsWrap" hidden><table class="admin-table"><thead><tr><th>Report</th><th>Status</th><th>Details</th></tr></thead><tbody id="systemReportsBody"></tbody></table></div></div>
+    <div class="tool-panel"><div class="feedback-section-head"><h2>Operational reports</h2><span id="systemReportCount">Not loaded</span></div><p>These reports come from the admin-reports Lambda (<code>lambdas/admin_reports</code>), which reads the CloudWatch logs of the ingestion, query and documents Lambdas.</p><div id="systemReportStatus" class="empty" role="status">No system reports loaded.</div><div class="admin-table-wrap" id="systemReportsWrap" hidden><table class="admin-table"><thead><tr><th>Report</th><th>Status</th><th>Details</th></tr></thead><tbody id="systemReportsBody"></tbody></table></div></div>
     <p class="tool-note">Suggested backend additions: failed-ingestion records, unanswered/fallback query counts, usage metrics, and audit events. Do not expose raw logs or student identifiers to unauthorized users.</p>
   </section>
 
@@ -838,6 +838,20 @@ function renderSystemConfiguration(){
   document.getElementById('chatEndpointDisplay').textContent = CHAT_TEST_ENDPOINT || 'Not configured';
 }
 
+// Reports from lambdas/admin_reports: {days, count, items, byReason?}.
+function summarizeReport(data){
+  if(!data || typeof data.count !== 'number' || !Array.isArray(data.items)) return JSON.stringify(data).slice(0,700);
+  const parts = [`${data.count} in the last ${data.days} days`];
+  if(data.byReason) parts.push(Object.entries(data.byReason).map(([k,v]) => `${k}: ${v}`).join(', '));
+  data.items.slice(0,5).forEach(i => {
+    const what = i.question || i.document || '';
+    const why = i.blockedBy || i.reason || i.action || i.status || '';
+    parts.push(`${(i.time || '').replace('T',' ').replace('Z',' UTC')} · ${why}${what ? ' · ' + what : ''}`);
+  });
+  if(data.count > 5) parts.push(`…and ${data.count - 5} more`);
+  return parts.join('\n');
+}
+
 async function loadSystemReports(){
   const status = document.getElementById('systemReportStatus');
   const wrap = document.getElementById('systemReportsWrap');
@@ -855,12 +869,12 @@ async function loadSystemReports(){
       const response = await authFetch(item.url);
       if(!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      return {...item, ok:true, detail:JSON.stringify(data).slice(0,700)};
+      return {...item, ok:true, detail:summarizeReport(data)};
     }catch(error){ return {...item, ok:false, detail:`Not available (${error.message}). Add and secure this route if needed.`}; }
   }));
   results.forEach(item => {
     const row = document.createElement('tr');
-    row.innerHTML = `<td>${escapeHTML(item.label)}</td><td>${item.ok ? 'Connected' : 'Not configured'}</td><td>${escapeHTML(item.detail)}</td>`;
+    row.innerHTML = `<td>${escapeHTML(item.label)}</td><td>${item.ok ? 'Connected' : 'Not configured'}</td><td style="white-space:pre-line">${escapeHTML(item.detail)}</td>`;
     tbody.appendChild(row);
   });
   status.hidden = true; wrap.hidden = false;

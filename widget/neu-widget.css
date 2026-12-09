@@ -136,6 +136,7 @@
   align-items: center;
   justify-content: center;
   z-index: calc(var(--neu-z-index) + 2);
+  perspective: 340px;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -158,8 +159,9 @@
   height: 127px;
   overflow: visible;
   filter: drop-shadow(0 5px 5px rgba(15, 23, 42, 0.2));
-  animation: neu-mascot-idle 4s ease-in-out infinite;
-  transition: filter 180ms ease;
+  animation: neu-mascot-idle 5.2s ease-in-out infinite;
+  rotate: y var(--neu-mascot-turn, 0deg);
+  transition: rotate 420ms cubic-bezier(.2,.72,.25,1), filter 240ms ease;
   pointer-events: none;
   transform-origin: 50% 100%;
 }
@@ -171,7 +173,7 @@
 }
 /* Expressions follow interactions, rather than cycling continuously. */
 .neu-mascot__emotions { display: inline; pointer-events: none; }
-.neu-mascot__expression { opacity: 0; stroke: #d5f8ff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px #438dff); }
+.neu-mascot__expression { opacity: 0; stroke: #d5f8ff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px #438dff); transition: opacity 120ms ease; }
 .neu-mascot__expression--neutral { opacity: 1; }
 .neu-mascot__eyes { transform-box: fill-box; transform-origin: center; animation: neu-natural-blink 6s infinite; }
 .neu-widget:is([data-neu-reaction="greet"], [data-neu-reaction="hello"], [data-neu-reaction="answer"], [data-neu-reaction="celebrate"], [data-neu-reaction="frown"]) .neu-mascot__expression--neutral { opacity: 0; }
@@ -199,8 +201,9 @@
 .neu-panel__avatar img { width: 32px; height: 32px; object-fit: contain; }
 @keyframes neu-mascot-wave {
   0%, 100% { transform: rotate(0deg); }
-  25%, 75% { transform: rotate(-125deg); }
-  50% { transform: rotate(-100deg); }
+  34% { transform: rotate(-112deg); }
+  53% { transform: rotate(-95deg); }
+  71% { transform: rotate(-109deg); }
 }
 @keyframes neu-mascot-step {
   0%, 100% { transform: rotate(-8deg); }
@@ -212,8 +215,8 @@
 }
 
 @keyframes neu-mascot-idle {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-2px) scale(1.01); }
+  0%, 100% { transform: none; }
+  50% { transform: translateY(-2px) rotateY(7deg); }
 }
 @keyframes neu-mascot-jump {
   0%, 100% { transform: translateY(0) scale(1); }
@@ -296,30 +299,91 @@
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, visibility 0s;
 }
 
+/* Open the panel near the peak of Neubie's jump. */
+@media (prefers-reduced-motion: no-preference) and (width > 768px) and ((pointer: fine) or (height > 500px)) {
+  .neu-widget--open .neu-panel {
+    transform-origin: calc(100% - 44px) bottom;
+    transition-delay: 300ms, 300ms, 0s;
+  }
+
+  .neu-widget--open[data-neu-reaction="hello"] .neu-launcher .neu-mascot__head {
+    animation: neu-mascot-headbutt-nod 760ms ease-in-out both;
+  }
+
+  .neu-widget.neu-widget--open[data-neu-reaction="hello"] .neu-launcher svg {
+    animation: neu-mascot-headbutt-jump 760ms both;
+  }
+}
+
+@keyframes neu-mascot-headbutt-nod {
+  0%, 100% { transform: rotate(0); }
+  24% { transform: rotate(-5deg); }
+  51% { transform: translateY(-2px) rotate(11deg); }
+  77% { transform: rotate(-3deg); }
+}
+
+@keyframes neu-mascot-headbutt-jump {
+  0%, 100% { transform: none; }
+  24% { transform: scale(1.035, .94); animation-timing-function: cubic-bezier(.15,.65,.4,1); }
+  51% { transform: translateY(-17px) rotateX(-8deg); animation-timing-function: cubic-bezier(.55,0,.82,.55); }
+  75% { transform: translateY(0) scale(1.025,.965); animation-timing-function: ease-out; }
+}
+
 /* ---------- Panel header ---------- */
 
-.neu-panel__header {
-  display: flex;
+.neu-widget .neu-panel__header {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 44px 36px;
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
+  gap: 10px;
+  padding: 16px;
+  color: var(--neu-text);
+  text-align: left;
   background: var(--neu-header-bg);
+  background-image: radial-gradient(ellipse at 0% 0%, var(--neu-circle-glow), transparent 70%);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--neu-border-soft);
   flex: none;
 }
 
-.neu-panel__avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(circle at center, var(--neu-circle-highlight) 0%, var(--neu-circle-bg) 75%);
-  border: 1px solid var(--neu-circle-border);
+.neu-widget .neu-panel__avatar {
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transform: perspective(260px) rotateX(5deg) rotateY(-8deg);
+  transform-style: preserve-3d;
+  transition: transform 450ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.neu-widget .neu-panel__avatar img {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  transform: translateZ(12px);
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.18));
+}
+
+.neu-widget--open .neu-panel__avatar img {
+  animation: neu-header-float 5s ease-in-out infinite;
+}
+
+@keyframes neu-header-float {
+  0%, 100% { transform: translate3d(0, 0, 12px) rotateZ(-2deg); }
+  50% { transform: translate3d(0, -3px, 15px) rotateZ(2deg); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .neu-widget .neu-panel__header:hover .neu-panel__avatar {
+    transform: perspective(260px) rotateX(-8deg) rotateY(12deg) translateY(-1px);
+  }
 }
 
 .neu-panel__avatar svg {
@@ -327,28 +391,51 @@
   height: 24px;
 }
 
-.neu-panel__title {
-  flex: 1;
+.neu-widget .neu-panel__title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
   min-width: 0;
+  height: auto;
+  color: var(--neu-text);
   line-height: 1.3;
 }
 
-.neu-panel__name {
+.neu-widget .neu-panel__name {
   display: block;
+  max-width: 100%;
+  margin: 0;
+  color: var(--neu-text);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.neu-panel__status {
+.neu-widget .neu-panel__status {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
-  font-size: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
   color: var(--neu-text-dim);
 }
 
-.neu-panel__status i {
+.neu-widget .neu-panel__status i {
+  display: block;
+  flex: 0 0 6px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -356,9 +443,9 @@
   box-shadow: 0 0 8px var(--neu-online);
 }
 
-.neu-panel__close {
-  width: 32px;
-  height: 32px;
+.neu-widget .neu-panel__close {
+  width: 36px;
+  height: 36px;
   padding: 0;
   background: var(--neu-control-bg);
   border: 1px solid var(--neu-control-border);
@@ -377,25 +464,32 @@
   color: var(--neu-text);
 }
 
-.neu-theme-toggle {
-  width: 42px;
-  height: 28px;
-  padding: 2px;
-  border: 1px solid var(--neu-control-border);
-  border-radius: 999px;
-  background: var(--neu-control-bg);
+.neu-widget .neu-theme-toggle {
+  width: 44px;
+  height: 44px;
+  padding: 9px 1px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
   cursor: pointer;
   flex: none;
 }
 
-.neu-theme-toggle__track {
+.neu-widget .neu-theme-toggle__track {
   position: relative;
   display: block;
   width: 100%;
   height: 100%;
   border-radius: inherit;
   background: var(--neu-border-soft);
+  border: 1px solid var(--neu-control-border);
   transition: background 0.2s ease;
+}
+
+.neu-widget .neu-panel__close:focus-visible,
+.neu-widget .neu-theme-toggle:focus-visible {
+  outline: 2px solid var(--neu-accent);
+  outline-offset: 3px;
 }
 
 .neu-theme-toggle__track > span {
@@ -428,7 +522,9 @@
 
 .neu-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -438,19 +534,31 @@
 
 .neu-msg {
   max-width: 85%;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  animation: neu-message-in 180ms ease-out both;
 }
 
-.neu-msg--bot  { align-self: flex-start; }
-.neu-msg--user { align-self: flex-end; }
+.neu-messages:focus-visible {
+  outline: 2px solid var(--neu-accent);
+  outline-offset: -2px;
+}
+
+.neu-msg--bot  { align-self: flex-start; max-width: 94%; }
+.neu-msg--user { align-self: flex-end; white-space: pre-wrap; }
+
+@keyframes neu-message-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 .neu-welcome {
   align-self: stretch;
   width: 100%;
   margin-block: auto;
-  padding: 24px 12px;
+  padding: 12px 0;
   text-align: center;
 }
 
@@ -508,9 +616,9 @@
 /* ---------- Quick prompts ---------- */
 
 .neu-faqs {
-  flex: none;
-  padding: 0 20px 14px;
-  background: var(--neu-messages-bg);
+  margin-top: 22px;
+  padding: 0;
+  text-align: left;
 }
 
 .neu-faqs__label {
@@ -523,20 +631,17 @@
 }
 
 .neu-faqs__list {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 7px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(96, 165, 250, 0.35) transparent;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 8px;
 }
 
 .neu-widget .neu-faq__button {
-  flex: none;
-  padding: 7px 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 11px;
   border: 1px solid var(--neu-bubble-border);
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--neu-bubble-bg);
   color: var(--neu-text);
   font-size: 12px;
@@ -544,6 +649,7 @@
   letter-spacing: normal;
   text-align: left;
   text-transform: none;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 }
@@ -629,6 +735,7 @@
 .neu-widget .neu-feedback__status:empty { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
+  .neu-widget .neu-launcher svg { rotate: none; }
   .neu-widget .neu-feedback button { transition: none; }
 }
 
@@ -649,9 +756,13 @@
 
 .neu-typing {
   align-self: flex-start;
+  flex: none;
   display: flex;
-  gap: 5px;
-  padding: 14px 18px;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  font-size: 12px;
+  color: var(--neu-text-dim);
   background: var(--neu-bubble-bg);
   border: 1px solid var(--neu-bubble-border);
   border-radius: 18px;
@@ -659,20 +770,28 @@
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
 }
 
-.neu-typing span {
+.neu-typing__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.neu-typing__dots i {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--neu-text-dim);
-  animation: neu-typing-bounce 1.1s infinite ease-in-out;
+  background: var(--neu-accent);
+  box-shadow: 0 0 6px var(--neu-circle-glow);
+  animation: neu-typing-pulse 1.25s infinite ease-in-out;
 }
 
-.neu-typing span:nth-child(2) { animation-delay: 0.15s; }
-.neu-typing span:nth-child(3) { animation-delay: 0.3s; }
+.neu-typing__dots i:nth-child(2) { animation-delay: 120ms; }
+.neu-typing__dots i:nth-child(3) { animation-delay: 240ms; }
 
-@keyframes neu-typing-bounce {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30%           { transform: translateY(-5px); opacity: 1; }
+@keyframes neu-typing-pulse {
+  0%, 65%, 100% { transform: translateY(0); opacity: .45; }
+  30% { transform: translateY(-2px); opacity: 1; }
 }
 
 /* ---------- Input row (visually integrated composer) ---------- */
@@ -690,6 +809,8 @@
 
 .neu-widget .neu-input {
   flex: 1;
+  min-width: 0;
+  min-height: 44px;
   resize: none;
   max-height: 100px;
   background: var(--neu-input-bg);
@@ -720,15 +841,16 @@
   color: var(--neu-text-dim);
 }
 
-.neu-send {
-  width: 40px;
-  height: 40px;
+.neu-widget .neu-send {
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: none;
   border-radius: 12px;
   flex: none;
   background: var(--neu-accent);
   color: #ffffff;
+  touch-action: manipulation;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -784,7 +906,11 @@
   .neu-panel,
   .neu-theme-toggle__track,
   .neu-theme-toggle__track > span,
-  .neu-typing span {
+  .neu-typing__dots i,
+  .neu-msg,
+  .neu-widget .neu-faq__button,
+  .neu-widget .neu-send,
+  .neu-widget .neu-input {
     animation: none !important;
     transition: none !important;
   }
@@ -805,21 +931,118 @@
 /* Keep the composer inside the visible viewport, including above keyboards.
    These rules also override expanded mode on phones and small tablets. */
 @media (max-width: 768px), (pointer: coarse) and (max-height: 500px) {
+  html:has(.neu-widget--open),
+  body:has(.neu-widget--open) { overflow: hidden; }
+
+  /* iOS can show the page behind the keyboard accessory area, outside
+     the visual viewport used to position the composer. */
+  .neu-widget--open::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: var(--neu-panel-bg);
+    z-index: var(--neu-z-index);
+  }
+
+  .neu-widget {
+    --neu-mobile-type: 'Montserrat', -apple-system, Roboto, 'Segoe UI', sans-serif;
+    font-family: var(--neu-mobile-type);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .neu-widget .neu-panel :where(h2, p, span, li, strong, a, button, textarea) {
+    font-family: var(--neu-mobile-type);
+  }
+  .neu-widget .neu-panel__name { font-size: 14px; font-weight: 600; }
+  .neu-widget .neu-panel__status { font-size: 11px; }
+  .neu-widget .neu-bubble { padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+  .neu-widget .neu-bubble p, .neu-widget .neu-bubble li { font-size: inherit; line-height: inherit; }
+  .neu-widget .neu-bubble strong { font-size: inherit; font-weight: 600; }
+  .neu-widget .neu-input::placeholder { font-size: 13px; }
   .neu-panel,
   .neu-widget--expanded .neu-panel {
-    left: max(8px, env(safe-area-inset-left, 0px));
-    right: max(8px, env(safe-area-inset-right, 0px));
-    bottom: calc(var(--neu-keyboard-bottom, 0px) + 8px + env(safe-area-inset-bottom, 0px));
+    --neu-screen-height: var(--neu-visible-height, 100dvh);
+    --neu-gutter: max(clamp(12px, 4vw, 20px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --neu-safe-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--neu-keyboard-bottom, 0px)));
+    inset: auto 0 var(--neu-keyboard-bottom, 0px);
     width: auto;
-    height: min(640px, calc(var(--neu-visible-height, 100dvh) - 16px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)));
-    max-height: calc(var(--neu-visible-height, 100dvh) - 16px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
-    border-radius: 18px;
+    height: var(--neu-screen-height);
+    max-height: none;
+    padding-top: env(safe-area-inset-top, 0px);
+    border: 0;
+    border-radius: 0;
+    transform-origin: bottom center;
+    transform: translateY(14px);
+  }
+  .neu-widget--keyboard-open .neu-panel { --neu-safe-bottom: 0px; }
+  .neu-widget .neu-feedback .neu-feedback__expand { display: none; }
+  .neu-widget--open .neu-panel { transform: translateY(0); }
+  .neu-widget .neu-messages {
+    padding-inline: max(var(--neu-gutter), calc((100% - 520px) / 2));
+  }
+  .neu-messages:has(.neu-welcome) { flex: 1 1 auto; }
+  .neu-widget--keyboard-open .neu-welcome {
+    margin-block: auto;
+    padding-block: clamp(4px, calc(var(--neu-screen-height) / 65), 8px);
+    text-align: start;
   }
   .neu-widget--open .neu-launcher { visibility: hidden; pointer-events: none; }
   .neu-panel__header, .neu-input-row { flex-shrink: 0; }
-  .neu-panel__header { padding: 12px 16px; }
-  .neu-messages { min-height: 0; overscroll-behavior: contain; }
-  .neu-widget .neu-input { font-size: 16px; min-width: 0; }
+  .neu-widget .neu-panel__header {
+    grid-template-columns: 40px minmax(0, 1fr) 44px 44px;
+    gap: 8px;
+    padding: 10px var(--neu-gutter);
+  }
+  .neu-widget .neu-panel__avatar { width: 40px; height: 40px; }
+  .neu-widget .neu-panel__avatar img { width: 32px; height: 32px; }
+  .neu-widget .neu-panel__close { width: 44px; height: 44px; }
+  .neu-messages { padding: 14px var(--neu-gutter); }
+  .neu-welcome { flex: none; margin-block: auto; padding: 4px 0; text-align: start; }
+  .neu-widget .neu-welcome__title { font: 600 18px/1.3 var(--neu-mobile-type); letter-spacing: -0.025em; }
+  .neu-widget .neu-welcome__message { max-width: 36ch; margin: 6px 0 0; font: 400 13px/1.5 var(--neu-mobile-type); }
+  .neu-faqs { margin-top: 18px; }
+  .neu-widget .neu-faqs__label { font: 600 12px/1.4 var(--neu-mobile-type); text-transform: none; letter-spacing: 0.01em; }
+  .neu-faqs__list { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .neu-widget .neu-faq__button { padding: 7px 10px; font: 500 13px/1.35 var(--neu-mobile-type); }
+  .neu-input-row { padding: 8px var(--neu-gutter); align-items: center; gap: 8px; }
+  .neu-widget .neu-send { border-radius: 50%; }
+  .neu-widget .neu-input {
+    font: 400 16px/1.4 var(--neu-mobile-type);
+    min-width: 0;
+    max-height: clamp(44px, calc(var(--neu-screen-height) / 5), 100px);
+    padding: 9px 12px;
+  }
+
+  /* Preserve reading space while the software keyboard is visible. */
+  .neu-widget:is(.neu-widget--compact, .neu-widget--keyboard-open) .neu-panel__header {
+    padding-block: 5px;
+  }
+  .neu-widget .neu-input-row { padding-bottom: calc(8px + var(--neu-safe-bottom)); }
+  .neu-widget:is(.neu-widget--compact, .neu-widget--keyboard-open) .neu-input-row {
+    padding-top: 5px;
+    padding-bottom: calc(5px + var(--neu-safe-bottom));
+  }
+  .neu-widget:is(.neu-widget--compact, .neu-widget--keyboard-open) .neu-panel__avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .neu-widget:is(.neu-widget--compact, .neu-widget--keyboard-open) .neu-panel__avatar img {
+    width: 28px;
+    height: 28px;
+  }
+  .neu-widget--keyboard-open .neu-welcome__title { font-size: 17px; }
+  .neu-widget--keyboard-open .neu-faqs {
+    margin-top: clamp(8px, calc(var(--neu-screen-height) / 40), 14px);
+  }
+  .neu-widget--keyboard-open .neu-faqs__label { margin-bottom: 4px; }
+  .neu-widget--keyboard-open .neu-faqs__list {
+    gap: clamp(4px, calc(var(--neu-screen-height) / 75), 8px);
+  }
+  .neu-widget--keyboard-open .neu-faq__button {
+    padding-block: 4px;
+  }
+  .neu-widget--keyboard-open .neu-input { max-height: 60px; }
+  .neu-widget--compact.neu-widget--keyboard-open .neu-input { max-height: 52px; }
   .neu-widget .neu-feedback { gap: 6px; }
   .neu-widget .neu-feedback__button,
   .neu-widget .neu-feedback__copy,
@@ -827,4 +1050,15 @@
   .neu-widget .neu-feedback__expand,
   .neu-panel__close,
   .neu-send { width: 44px; min-width: 44px; height: 44px; min-height: 44px; touch-action: manipulation; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neu-widget .neu-panel__avatar,
+  .neu-widget .neu-panel__avatar img,
+  .neu-widget--open .neu-panel__avatar img,
+  .neu-widget .neu-panel__header:hover .neu-panel__avatar {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
 }

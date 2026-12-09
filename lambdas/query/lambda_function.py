@@ -67,6 +67,7 @@ SAMPLE_DATA_LABEL = "[SAMPLE DATA]"
 # matches. Bump it whenever SYSTEM_PROMPT or answer labelling changes, so old
 # answers written under the previous rules are regenerated instead of reused.
 ANSWER_RULES_VERSION = "2026-12-08-current-date"
+ANSWER_RULES_VERSION = "2026-12-04-sample-data"
 
 # Questions Neubie could not answer are logged as one "UNANSWERED {json}" line
 # for the admin panel's unanswered-questions report. Set to "0" to log only the
