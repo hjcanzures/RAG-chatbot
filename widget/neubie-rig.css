@@ -1,0 +1,441 @@
+/* ==========================================================================
+   Neubie rig — load AFTER neu-widget.css. Pairs with neubie-motion.js,
+   which builds the markup inside .neu-launcher for you.
+   neu-widget.js loads both files itself; host pages need no changes.
+   data-neu-reaction="idle" (neu-widget.js's resting value) counts as no reaction.
+
+   Parts (back to front), all full-canvas PNGs stacked on one box:
+     leg--left, leg--right, torso, arm--left, head (antenna + shell + SVG face), arm--right
+
+   Who moves what
+     .neu-bot        reactions (transform) + hover/press (translate/scale/rotate)
+     .neu-bot__rig   breathing
+     each part       its own idle loop, replaced by reaction or state keyframes
+     .neu-face       expressions via data-neu-eyes / data-neu-mouth on .neu-widget
+   ========================================================================== */
+
+.neu-widget {
+  --neu-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --neu-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --neu-face-ink: #e3f4ff;
+}
+
+/* ---------- Rig structure ---------- */
+
+.neu-widget .neu-bot {
+  position: relative;
+  display: block;
+  width: 90px;
+  height: 128px;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 6px 6px rgba(15, 23, 42, 0.28));
+  translate: 0 0;
+  scale: 1;
+  rotate: 0deg;
+  transition: translate 420ms var(--neu-spring), scale 420ms var(--neu-spring), rotate 420ms var(--neu-spring), filter 300ms ease;
+  pointer-events: none;
+}
+
+.neu-widget .neu-bot__rig,
+.neu-widget .neu-bot__part {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.neu-widget .neu-bot__rig { transform-origin: 50% 100%; animation: neu-rig-breathe 4.8s ease-in-out infinite; }
+
+.neu-widget .neu-bot__head {
+  transform-origin: 51% 58%;
+  rotate: var(--neu-head-look, 0deg);
+  transition: rotate 320ms ease-out;
+  animation: neu-head-idle 7s ease-in-out infinite;
+}
+.neu-widget .neu-bot__antenna { transform-origin: 51% 17.6%; animation: neu-ant-idle 3.2s ease-in-out infinite alternate; }
+.neu-widget .neu-bot__arm--left { transform-origin: 35.9% 64.2%; animation: neu-armL-idle 4.8s ease-in-out infinite; }
+.neu-widget .neu-bot__arm--right { transform-origin: 73.2% 65.3%; animation: neu-armR-idle 5.2s ease-in-out infinite; }
+.neu-widget .neu-bot__leg--left { transform-origin: 39.1% 80.7%; }
+.neu-widget .neu-bot__leg--right { transform-origin: 63.8% 80.7%; }
+
+/* ---------- Face ---------- */
+
+.neu-widget .neu-face { overflow: visible; }
+
+/* neu-widget.css styles every `.neu-launcher svg` for the classic mascot
+   (size, idle bob, 3D turn, jump). Keep those off the rig's face layer. */
+.neu-widget .neu-launcher .neu-bot svg.neu-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: none;
+  rotate: none;
+  transform: none;
+  transition: none;
+  animation: none !important;
+  pointer-events: none;
+}
+.neu-widget .neu-face__look {
+  transform: translate(var(--neu-look-x, 0px), var(--neu-look-y, 0px));
+  transition: transform 240ms var(--neu-ease-out);
+}
+.neu-widget .neu-face__mouth-look {
+  transform: translate(calc(var(--neu-look-x, 0px) * .5), calc(var(--neu-look-y, 0px) * .4));
+  transition: transform 240ms var(--neu-ease-out);
+}
+.neu-widget .neu-face__eyes {
+  transform-box: view-box;
+  transform-origin: 0 205px;
+  transition: transform 70ms ease-in;
+}
+.neu-widget .neu-face.is-blink .neu-face__eyes { transform: scaleY(0.08); }
+
+.neu-widget .neu-face [data-e],
+.neu-widget .neu-face [data-m] {
+  fill: var(--neu-face-ink);
+  stroke: var(--neu-face-ink);
+  stroke-width: 0;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.6);
+  transition: opacity 140ms ease, transform 320ms var(--neu-spring);
+}
+.neu-widget .neu-face .is-line { fill: none; stroke-width: 10; }
+.neu-widget .neu-face .is-line-thin { fill: none; stroke-width: 8; }
+
+/* eyes */
+.neu-widget:not([data-neu-eyes]) .neu-face [data-e="open"],
+.neu-widget[data-neu-eyes="open"] .neu-face [data-e="open"],
+.neu-widget[data-neu-eyes="happy"] .neu-face [data-e="happy"],
+.neu-widget[data-neu-eyes="wink"] .neu-face [data-e="wink"],
+.neu-widget[data-neu-eyes="heart"] .neu-face [data-e="heart"],
+.neu-widget[data-neu-eyes="round"] .neu-face [data-e="round"],
+.neu-widget[data-neu-eyes="sad"] .neu-face [data-e="sad"],
+.neu-widget[data-neu-eyes="closed"] .neu-face [data-e="closed"],
+.neu-widget[data-neu-eyes="think"] .neu-face [data-e="think"],
+/* mouths */
+.neu-widget:not([data-neu-mouth]) .neu-face [data-m="smile"],
+.neu-widget[data-neu-mouth="smile"] .neu-face [data-m="smile"],
+.neu-widget[data-neu-mouth="grin"] .neu-face [data-m="grin"],
+.neu-widget[data-neu-mouth="smirk"] .neu-face [data-m="smirk"],
+.neu-widget[data-neu-mouth="o"] .neu-face [data-m="o"],
+.neu-widget[data-neu-mouth="frown"] .neu-face [data-m="frown"],
+.neu-widget[data-neu-mouth="flat"] .neu-face [data-m="flat"],
+.neu-widget[data-neu-mouth="small"] .neu-face [data-m="small"],
+.neu-widget[data-neu-mouth="talk"] .neu-face [data-m="talk"],
+.neu-widget[data-neu-mouth="wavy"] .neu-face [data-m="wavy"] {
+  opacity: 1;
+  transform: none;
+}
+.neu-widget[data-neu-eyes="heart"] .neu-face [data-e="heart"] { animation: neu-heart-beat 600ms ease-in-out infinite; }
+.neu-widget[data-neu-mouth="talk"] .neu-face [data-m="talk"] { animation: neu-talk 520ms steps(1) infinite, neu-talk-soft 260ms ease-in-out infinite alternate; }
+
+/* ---------- Extras: sparkles, sleep z's ---------- */
+
+.neu-widget .neu-bot__fx {
+  position: absolute; left: 50%; top: 22%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%; opacity: 0; pointer-events: none;
+  box-shadow: -34px -18px 0 #60a5fa, 32px -22px 0 #fbbf24, -40px 12px 0 #34d399, 42px 8px 0 #60a5fa,
+              -14px -38px 0 #fbbf24, 16px -40px 0 #34d399, 0 -46px 0 #93c5fd;
+}
+.neu-widget .neu-bot__zzz {
+  position: absolute; right: -4px; top: 2px; width: 30px; height: 40px;
+  pointer-events: none; opacity: 0; transition: opacity 400ms ease;
+}
+.neu-widget .neu-bot__zzz i {
+  position: absolute; left: 4px; bottom: 0;
+  font: 700 11px/1 system-ui, sans-serif; font-style: normal; color: #60a5fa;
+  text-shadow: 0 0 4px rgba(96, 165, 250, .6);
+  opacity: 0;
+}
+.neu-widget--sleeping .neu-bot__zzz { opacity: 1; }
+.neu-widget--sleeping .neu-bot__zzz i { animation: neu-zzz 2.4s ease-in infinite; }
+.neu-widget--sleeping .neu-bot__zzz i:nth-child(2) { animation-delay: .8s; font-size: 13px; }
+.neu-widget--sleeping .neu-bot__zzz i:nth-child(3) { animation-delay: 1.6s; font-size: 15px; }
+
+.neu-widget .neu-launcher::after { transition: scale 420ms var(--neu-spring), opacity 300ms ease; }
+
+/* ---------- Hover + press (only when no reaction is playing) ---------- */
+
+@media (hover: hover) and (pointer: fine) {
+  .neu-widget .neu-launcher:hover .neu-bot {
+    translate: 0 -5px; scale: 1.06; rotate: -2deg;
+    filter: drop-shadow(0 10px 8px rgba(15, 23, 42, .25)) drop-shadow(0 0 14px rgba(96, 165, 250, .5));
+  }
+  .neu-widget .neu-launcher:hover::after { scale: .8; opacity: .6; }
+  .neu-widget:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-launcher:hover .neu-bot__arm--right { animation: neu-armR-hi 1.4s ease-in-out infinite; }
+  .neu-widget:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-launcher:hover .neu-bot__arm--left { animation: neu-armL-open 1.4s ease-in-out infinite; }
+  .neu-widget:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-launcher:hover .neu-bot__antenna { animation: neu-ant-wobble 900ms ease-out 1; }
+  .neu-widget:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-launcher:hover .neu-bot__leg--left { animation: neu-legL-bounce 1.4s ease-in-out infinite; }
+}
+.neu-widget .neu-launcher:active .neu-bot,
+.neu-widget .neu-launcher.is-pressed .neu-bot {
+  scale: 1.07 .9; translate: 0 2px; transition-duration: 90ms; transition-timing-function: ease-out;
+}
+
+/* ---------- States (thinking / speaking / sleeping) ---------- */
+
+.neu-widget--thinking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__head { animation: neu-head-think 2.4s ease-in-out infinite alternate; }
+.neu-widget--thinking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__arm--right { animation: neu-armR-chin 2.4s ease-in-out infinite alternate; }
+.neu-widget--thinking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__leg--right { animation: neu-legR-tap 1.1s ease-in-out infinite; }
+.neu-widget--thinking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__antenna { animation: neu-ant-idle 1.1s ease-in-out infinite alternate; }
+
+.neu-widget--speaking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__head { animation: neu-head-talk 520ms ease-in-out infinite alternate; }
+.neu-widget--speaking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__arm--right { animation: neu-armR-gesture 1.3s ease-in-out infinite; }
+.neu-widget--speaking:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__arm--left { animation: neu-armL-gesture 1.6s ease-in-out infinite; }
+
+.neu-widget--sleeping .neu-bot__rig { animation-duration: 6.5s; }
+.neu-widget--sleeping:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__head { animation: neu-head-doze 6.5s ease-in-out infinite; }
+.neu-widget--sleeping:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__antenna { animation: neu-ant-droop 6.5s ease-in-out infinite; }
+.neu-widget--sleeping:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__arm--right { animation: neu-armR-rest 6.5s ease-in-out infinite; }
+.neu-widget--sleeping:is(:not([data-neu-reaction]), [data-neu-reaction="idle"]) .neu-bot__arm--left { animation: neu-armL-rest 6.5s ease-in-out infinite; }
+
+/* ---------- Reactions (data-neu-reaction on .neu-widget) ---------- */
+
+/* greet: hop + wave */
+.neu-widget[data-neu-reaction="greet"] .neu-bot { animation: neu-bot-hop 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="greet"] .neu-bot__arm--right { animation: neu-armR-wave 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="greet"] .neu-bot__arm--left { animation: neu-armL-swing 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="greet"] .neu-bot__leg--left { animation: neu-legL-tuck 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="greet"] .neu-bot__leg--right { animation: neu-legR-tuck 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="greet"] .neu-bot__head { animation: neu-head-tilt 1.5s ease-in-out 1; }
+
+/* wave */
+.neu-widget[data-neu-reaction="wave"] .neu-bot { animation: neu-bot-sway 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="wave"] .neu-bot__arm--right { animation: neu-armR-wave 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="wave"] .neu-bot__arm--left { animation: neu-armL-swing 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="wave"] .neu-bot__head { animation: neu-head-tilt 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="wave"] .neu-bot__leg--left { animation: neu-legL-shift 1.5s ease-in-out 1; }
+
+/* goodbye */
+.neu-widget[data-neu-reaction="goodbye"] .neu-bot { animation: neu-bot-sway 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="goodbye"] .neu-bot__arm--right { animation: neu-armR-wave 1.5s ease-in-out 1; }
+.neu-widget[data-neu-reaction="goodbye"] .neu-bot__head { animation: neu-head-tilt 1.5s ease-in-out 1; }
+
+/* hello: opening the panel */
+.neu-widget[data-neu-reaction="hello"] .neu-bot { animation: neu-bot-headbutt 760ms both; }
+.neu-widget[data-neu-reaction="hello"] .neu-bot__arm--left { animation: neu-armL-up 760ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="hello"] .neu-bot__arm--right { animation: neu-armR-up 760ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="hello"] .neu-bot__leg--left { animation: neu-legL-tuck 760ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="hello"] .neu-bot__leg--right { animation: neu-legR-tuck 760ms ease-in-out 1; }
+
+/* answer: nod */
+.neu-widget[data-neu-reaction="answer"] .neu-bot__head { animation: neu-head-nod 700ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="answer"] .neu-bot__arm--right { animation: neu-armR-gesture 700ms ease-in-out 1; }
+
+/* like: cheer */
+.neu-widget[data-neu-reaction="like"] .neu-bot { animation: neu-bot-hop 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="like"] .neu-bot__arm--left { animation: neu-armL-cheer 1s ease-in-out 1; }
+.neu-widget[data-neu-reaction="like"] .neu-bot__arm--right { animation: neu-armR-cheer 1s ease-in-out 1; }
+.neu-widget[data-neu-reaction="like"] .neu-bot__leg--left { animation: neu-legL-kick 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="like"] .neu-bot__leg--right { animation: neu-legR-kick 900ms ease-in-out 1; }
+.neu-widget[data-neu-reaction="like"] .neu-bot__head { animation: neu-head-tilt 1s ease-in-out 1; }
+.neu-widget[data-neu-reaction="like"] .neu-bot__fx { animation: neu-bot-sparkle 900ms var(--neu-ease-out) 1; }
+
+/* celebrate / dance: side steps */
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"]) .neu-bot { animation: neu-bot-dance 1s ease-in-out 2; }
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"]) .neu-bot__leg--left { animation: neu-legL-step 1s ease-in-out 2; }
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"]) .neu-bot__leg--right { animation: neu-legR-step 1s ease-in-out 2; }
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"]) .neu-bot__arm--left { animation: neu-armL-pump 1s ease-in-out 2; }
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"]) .neu-bot__arm--right { animation: neu-armR-pump 1s ease-in-out 2; }
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"]) .neu-bot__head { animation: neu-head-bob 500ms ease-in-out 4; }
+.neu-widget[data-neu-reaction="celebrate"] .neu-bot__fx { animation: neu-bot-sparkle 900ms var(--neu-ease-out) 2; }
+
+/* frown: thumbs down */
+.neu-widget[data-neu-reaction="frown"] .neu-bot { animation: neu-bot-droop 1.6s ease-in-out 1; }
+.neu-widget[data-neu-reaction="frown"] .neu-bot__head { animation: neu-head-sad 1.6s ease-in-out 1; }
+.neu-widget[data-neu-reaction="frown"] .neu-bot__arm--right { animation: neu-armR-drop 1.6s ease-in-out 1; }
+.neu-widget[data-neu-reaction="frown"] .neu-bot__arm--left { animation: neu-armL-in 1.6s ease-in-out 1; }
+.neu-widget[data-neu-reaction="frown"] .neu-bot__leg--left { animation: neu-legL-in 1.6s ease-in-out 1; }
+.neu-widget[data-neu-reaction="frown"] .neu-bot__leg--right { animation: neu-legR-in 1.6s ease-in-out 1; }
+.neu-widget[data-neu-reaction="frown"] .neu-bot__antenna { animation: neu-ant-sad 1.6s ease-in-out 1; }
+
+/* idle extras */
+.neu-widget[data-neu-reaction="look"] .neu-bot__head { animation: neu-head-look 2s ease-in-out 1; }
+.neu-widget[data-neu-reaction="look"] .neu-bot__leg--left { animation: neu-legL-shift 2s ease-in-out 1; }
+.neu-widget[data-neu-reaction="tap"] .neu-bot__leg--right { animation: neu-legR-tap 520ms ease-in-out 3; }
+.neu-widget[data-neu-reaction="tap"] .neu-bot__head { animation: neu-head-bob 520ms ease-in-out 3; }
+.neu-widget[data-neu-reaction="tap"] .neu-bot__arm--left { animation: neu-armL-gesture 1.56s ease-in-out 1; }
+.neu-widget[data-neu-reaction="stretch"] .neu-bot { animation: neu-bot-stretch 1.8s ease-in-out 1; }
+.neu-widget[data-neu-reaction="stretch"] .neu-bot__arm--left { animation: neu-armL-stretch 1.8s ease-in-out 1; }
+.neu-widget[data-neu-reaction="stretch"] .neu-bot__arm--right { animation: neu-armR-stretch 1.8s ease-in-out 1; }
+.neu-widget[data-neu-reaction="stretch"] .neu-bot__head { animation: neu-head-stretch 1.8s ease-in-out 1; }
+.neu-widget[data-neu-reaction="wake"] .neu-bot { animation: neu-bot-jolt 600ms ease-out 1; }
+
+/* antenna springs on every big move */
+.neu-widget:is([data-neu-reaction="greet"], [data-neu-reaction="hello"], [data-neu-reaction="like"],
+  [data-neu-reaction="wave"], [data-neu-reaction="goodbye"], [data-neu-reaction="answer"],
+  [data-neu-reaction="look"], [data-neu-reaction="stretch"], [data-neu-reaction="wake"]) .neu-bot__antenna {
+  animation: neu-ant-wobble 1.1s ease-out 1;
+}
+.neu-widget:is([data-neu-reaction="celebrate"], [data-neu-reaction="dance"], [data-neu-reaction="tap"]) .neu-bot__antenna {
+  animation: neu-ant-wobble 1s ease-out 2;
+}
+.neu-widget:is([data-neu-reaction="greet"], [data-neu-reaction="like"]) .neu-launcher::after {
+  animation: neu-mascot-shadow 900ms ease-in-out 1;
+}
+
+/* Header avatar mirrors the big reactions (still visible on phones) */
+.neu-widget--open:is([data-neu-reaction="like"], [data-neu-reaction="celebrate"]) .neu-panel__avatar img { animation: neu-avatar-hop 700ms var(--neu-spring) 1; }
+.neu-widget--open[data-neu-reaction="frown"] .neu-panel__avatar img { animation: neu-avatar-droop 1.2s ease-in-out 1; }
+.neu-widget--open[data-neu-reaction="answer"] .neu-panel__avatar img { animation: neu-avatar-nod 600ms ease-in-out 1; }
+.neu-widget .neu-panel__avatar img { object-position: center bottom; }
+
+/* Feedback buttons pop */
+.neu-widget .neu-feedback__button { transition: color 150ms ease, background 150ms ease, border-color 150ms ease, scale 300ms var(--neu-spring); }
+.neu-widget .neu-feedback__button:active { scale: .88; transition-duration: 80ms; }
+.neu-widget .neu-feedback__button.is-popping { animation: neu-fb-pop 450ms var(--neu-spring) 1; }
+.neu-widget .neu-feedback__button.is-popping.is-down { animation-name: neu-fb-sink; }
+
+/* ---------- Speech bubble ---------- */
+
+.neu-widget .neu-speech {
+  position: fixed; right: 24px; bottom: min(158px, calc(100vh - 100px));
+  max-width: min(240px, calc(100vw - 32px)); padding: 10px 14px;
+  border-radius: 16px 16px 6px 16px; background: var(--neu-bubble-bg); border: 1px solid var(--neu-bubble-border);
+  color: var(--neu-text); font-size: 14px; font-weight: 500; line-height: 1.4;
+  box-shadow: 0 10px 25px -3px rgba(0, 0, 0, .35); z-index: calc(var(--neu-z-index) + 1); pointer-events: none;
+  transform-origin: calc(100% - 40px) 100%; opacity: 0; scale: .6; translate: 0 8px;
+  transition: opacity 220ms ease, scale 420ms var(--neu-spring), translate 420ms var(--neu-spring);
+}
+.neu-widget .neu-speech::after {
+  content: ''; position: absolute; right: 34px; bottom: -7px; width: 12px; height: 12px; background: inherit;
+  border-right: 1px solid var(--neu-bubble-border); border-bottom: 1px solid var(--neu-bubble-border); rotate: 45deg;
+}
+.neu-widget--speaking .neu-speech { opacity: 1; scale: 1; translate: 0 0; }
+.neu-widget--speaking .neu-hint, .neu-widget--open .neu-speech { opacity: 0; visibility: hidden; }
+.neu-widget .neu-hint { transition: opacity 200ms ease; }
+.neu-widget .neu-speech__caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--neu-accent); animation: neu-caret 700ms steps(1) infinite; }
+@media (max-width: 480px) { .neu-widget .neu-speech { right: 16px; bottom: 155px; } }
+
+/* ---------- Keyframes: body ---------- */
+
+@keyframes neu-rig-breathe { 0%, 100% { transform: none; } 50% { transform: translateY(-1.5px) scaleY(1.012); } }
+@keyframes neu-bot-hop {
+  0%, 100% { transform: none; } 15% { transform: scale(1.06, .92); }
+  42% { transform: translateY(-14px) scale(.97, 1.04) rotate(-3deg); } 60% { transform: translateY(-12px) rotate(2deg); }
+  82% { transform: scale(1.05, .93); } 92% { transform: translateY(-2px); }
+}
+@keyframes neu-bot-headbutt {
+  0%, 100% { transform: none; }
+  24% { transform: scale(1.05, .92); animation-timing-function: cubic-bezier(.15,.65,.4,1); }
+  51% { transform: translateY(-17px) rotate(-4deg); animation-timing-function: cubic-bezier(.55,0,.82,.55); }
+  75% { transform: scale(1.03, .96); animation-timing-function: ease-out; }
+}
+@keyframes neu-bot-sway { 0%, 100% { transform: none; } 30% { transform: rotate(-3deg); } 65% { transform: rotate(2deg); } }
+@keyframes neu-bot-dance {
+  0%, 100% { transform: none; } 12% { transform: translateY(1px) scale(1.03, .96); }
+  25% { transform: translate(-4px, -6px) rotate(-5deg); } 50% { transform: translateY(1px) scale(1.03, .96); }
+  75% { transform: translate(4px, -6px) rotate(5deg); }
+}
+@keyframes neu-bot-droop {
+  0%, 100% { transform: none; } 15% { transform: translateY(3px) scale(1.02, .95); }
+  40%, 80% { transform: translateY(4px) scale(.98); }
+}
+@keyframes neu-bot-stretch {
+  0%, 100% { transform: none; } 20% { transform: scale(1.04, .95); }
+  50%, 65% { transform: translateY(-3px) scale(.97, 1.06); } 85% { transform: scale(1.02, .98); }
+}
+@keyframes neu-bot-jolt { 0%, 100% { transform: none; } 30% { transform: translateY(-8px) scale(.97, 1.05); } 60% { transform: scale(1.04, .95); } }
+@keyframes neu-bot-sparkle { 0% { opacity: 0; transform: scale(.2); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35) translateY(-6px); } }
+@keyframes neu-mascot-shadow { 0%, 15%, 82%, 100% { opacity: 1; scale: 1; } 42%, 60% { opacity: .45; scale: .7; } }
+
+/* ---------- Keyframes: head ---------- */
+
+@keyframes neu-head-idle { 0%, 100% { transform: none; } 25% { transform: rotate(-2deg); } 55% { transform: translateY(-.5px) rotate(1.5deg); } 80% { transform: rotate(-1deg); } }
+@keyframes neu-head-tilt { 0%, 100% { transform: none; } 25%, 70% { transform: rotate(5deg); } }
+@keyframes neu-head-nod { 0%, 100% { transform: none; } 35% { transform: translateY(2px) rotate(3deg); } 65% { transform: translateY(-1px) rotate(-1deg); } }
+@keyframes neu-head-bob { 0%, 100% { transform: none; } 50% { transform: translateY(1.5px) rotate(-2deg); } }
+@keyframes neu-head-sad {
+  0%, 100% { transform: none; } 15% { transform: translateY(3px) rotate(4deg); }
+  32% { transform: translateY(3px) rotate(1deg); } 48% { transform: translateY(3px) rotate(6deg); }
+  64% { transform: translateY(3px) rotate(2deg); } 82% { transform: translateY(3px) rotate(5deg); }
+}
+@keyframes neu-head-think { from { transform: rotate(-6deg); } to { transform: rotate(-8deg) translateY(-.5px); } }
+@keyframes neu-head-talk { from { transform: none; } to { transform: translateY(-1px) rotate(1deg); } }
+@keyframes neu-head-doze { 0%, 100% { transform: translateY(3px) rotate(7deg); } 50% { transform: translateY(4px) rotate(9deg); } }
+@keyframes neu-head-look {
+  0%, 100% { transform: none; } 20%, 38% { transform: rotate(-5deg) translateX(-1px); }
+  55%, 75% { transform: rotate(4deg) translateX(1px); }
+}
+@keyframes neu-head-stretch { 0%, 100% { transform: none; } 50%, 65% { transform: rotate(-4deg) translateY(-1px); } }
+
+/* ---------- Keyframes: antenna ---------- */
+
+@keyframes neu-ant-idle { from { rotate: -4deg; } to { rotate: 4deg; } }
+@keyframes neu-ant-wobble { 0%, 100% { rotate: 0deg; } 15% { rotate: -16deg; } 30% { rotate: 11deg; } 45% { rotate: -7deg; } 62% { rotate: 4deg; } 80% { rotate: -2deg; } }
+@keyframes neu-ant-sad { 0%, 100% { rotate: 0deg; } 25%, 80% { rotate: 13deg; } }
+@keyframes neu-ant-droop { 0%, 100% { rotate: 11deg; } 50% { rotate: 14deg; } }
+
+/* ---------- Keyframes: right arm (forearm, negative = raise) ---------- */
+
+@keyframes neu-armR-idle { 0%, 100% { rotate: 0deg; } 50% { rotate: -4deg; } }
+@keyframes neu-armR-wave { 0%, 100% { rotate: 0deg; } 14% { rotate: -24deg; } 30% { rotate: 6deg; } 46% { rotate: -22deg; } 62% { rotate: 5deg; } 78% { rotate: -14deg; } }
+@keyframes neu-armR-hi { 0%, 100% { rotate: -10deg; } 50% { rotate: -22deg; } }
+@keyframes neu-armR-up { 0%, 100% { rotate: 0deg; } 45% { rotate: -26deg; } }
+@keyframes neu-armR-cheer { 0%, 100% { rotate: 0deg; } 20% { rotate: -28deg; } 40% { rotate: -14deg; } 60% { rotate: -28deg; } 80% { rotate: -10deg; } }
+@keyframes neu-armR-pump { 0%, 100% { rotate: 0deg; } 25% { rotate: -22deg; } 50% { rotate: 4deg; } 75% { rotate: -18deg; } }
+@keyframes neu-armR-drop { 0%, 100% { rotate: 0deg; } 20%, 80% { rotate: 22deg; } }
+@keyframes neu-armR-gesture { 0%, 100% { rotate: -2deg; } 40% { rotate: -14deg; } 70% { rotate: -6deg; } }
+@keyframes neu-armR-chin { from { rotate: -30deg; } to { rotate: -34deg; } }
+@keyframes neu-armR-rest { 0%, 100% { rotate: 14deg; } 50% { rotate: 16deg; } }
+@keyframes neu-armR-stretch { 0%, 100% { rotate: 0deg; } 45%, 65% { rotate: -32deg; } }
+
+/* ---------- Keyframes: left arm (from the shoulder, positive = out/up) ---------- */
+
+@keyframes neu-armL-idle { 0%, 100% { rotate: 0deg; } 50% { rotate: 3deg; } }
+@keyframes neu-armL-open { 0%, 100% { rotate: 8deg; } 50% { rotate: 12deg; } }
+@keyframes neu-armL-swing { 0%, 100% { rotate: 0deg; } 30% { rotate: 10deg; } 65% { rotate: -4deg; } }
+@keyframes neu-armL-up { 0%, 100% { rotate: 0deg; } 45% { rotate: 26deg; } }
+@keyframes neu-armL-cheer { 0%, 100% { rotate: 0deg; } 20% { rotate: 28deg; } 40% { rotate: 18deg; } 60% { rotate: 28deg; } 80% { rotate: 10deg; } }
+@keyframes neu-armL-pump { 0%, 100% { rotate: 0deg; } 25% { rotate: -4deg; } 50% { rotate: 20deg; } 75% { rotate: 2deg; } }
+@keyframes neu-armL-in { 0%, 100% { rotate: 0deg; } 20%, 80% { rotate: -6deg; } }
+@keyframes neu-armL-gesture { 0%, 100% { rotate: 0deg; } 45% { rotate: 9deg; } }
+@keyframes neu-armL-rest { 0%, 100% { rotate: -3deg; } 50% { rotate: -1deg; } }
+@keyframes neu-armL-stretch { 0%, 100% { rotate: 0deg; } 45%, 65% { rotate: 30deg; } }
+
+/* ---------- Keyframes: legs (from the hip, left + / right - = outward) ---------- */
+
+@keyframes neu-legL-tuck { 0%, 20%, 82%, 100% { rotate: 0deg; } 42%, 60% { rotate: -7deg; } }
+@keyframes neu-legR-tuck { 0%, 20%, 82%, 100% { rotate: 0deg; } 42%, 60% { rotate: 7deg; } }
+@keyframes neu-legL-kick { 0%, 20%, 85%, 100% { rotate: 0deg; } 45% { rotate: 12deg; } }
+@keyframes neu-legR-kick { 0%, 20%, 85%, 100% { rotate: 0deg; } 50% { rotate: -12deg; } }
+@keyframes neu-legL-step { 0%, 50%, 100% { rotate: 0deg; } 25% { rotate: 10deg; } }
+@keyframes neu-legR-step { 0%, 50%, 100% { rotate: 0deg; } 75% { rotate: -10deg; } }
+@keyframes neu-legL-shift { 0%, 100% { rotate: 0deg; } 30%, 70% { rotate: 4deg; } }
+@keyframes neu-legR-tap { 0%, 100% { rotate: 0deg; } 40% { rotate: -7deg; } }
+@keyframes neu-legL-bounce { 0%, 100% { rotate: 0deg; } 50% { rotate: 3deg; } }
+@keyframes neu-legL-in { 0%, 100% { rotate: 0deg; } 20%, 80% { rotate: -4deg; } }
+@keyframes neu-legR-in { 0%, 100% { rotate: 0deg; } 20%, 80% { rotate: 4deg; } }
+
+/* ---------- Keyframes: face + misc ---------- */
+
+@keyframes neu-heart-beat { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.18); } }
+@keyframes neu-talk { 0% { transform: scaleY(.35); } 25% { transform: scaleY(1); } 50% { transform: scaleY(.55); } 75% { transform: scaleY(.9); } }
+@keyframes neu-talk-soft { from { opacity: .85; } to { opacity: 1; } }
+@keyframes neu-zzz { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -30px) scale(1.1); } }
+@keyframes neu-avatar-hop { 0%, 100% { transform: translateZ(12px); } 40% { transform: translate3d(0, -6px, 16px) scale(1.12) rotate(-6deg); } }
+@keyframes neu-avatar-droop { 0%, 100% { transform: translateZ(12px); } 25%, 75% { transform: translate3d(0, 3px, 12px) scale(.92) rotate(5deg); filter: brightness(.8); } }
+@keyframes neu-avatar-nod { 0%, 100% { transform: translateZ(12px); } 45% { transform: translate3d(0, 2px, 12px) rotate(5deg); } }
+@keyframes neu-fb-pop { 0% { scale: .85; } 45% { scale: 1.25; rotate: -8deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes neu-fb-sink { 0% { scale: .85; } 40% { scale: 1.1; translate: 0 2px; } 100% { scale: 1; translate: 0 0; } }
+@keyframes neu-caret { 50% { opacity: 0; } }
+
+/* ---------- Reduced motion: keep expressions, drop movement ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .neu-widget .neu-bot, .neu-widget .neu-bot *, .neu-widget .neu-speech,
+  .neu-widget .neu-feedback__button, .neu-widget .neu-panel__avatar img {
+    animation: none !important;
+    transition-property: opacity !important;
+  }
+  .neu-widget .neu-launcher:hover .neu-bot { translate: none; scale: none; rotate: none; }
+}

@@ -82,14 +82,34 @@ mock replies, or `?api=https://YOUR-API-BASE` to override the public API base.
 
 ## Interactive Neubie mascot
 
-The launcher uses the supplied Ask Neu logo face as a transparent PNG, with a
-matching SVG body, hands, and legs. It stays fixed in the bottom-right corner,
-breathes and blinks at idle, and gives one small jump and wave per hover entry.
-Opening chat and receiving answers trigger a happy nod. Helpful feedback gets a
-brief laughing bounce; unhelpful feedback gets a brief frown. Closing chat triggers
-a goodbye wave. Each reaction settles back to idle; expressions do not cycle.
-While waiting, the head tilts and the chest light pulses.
-Click (or Enter/Space when focused) to open chat above the mascot. Dragging is disabled.
-Reduced-motion preferences disable character animations. Deploy
-`assets/neubie-logo-head.png` alongside `neu-widget.js` and `neu-widget.css`;
-the script resolves the image relative to its own URL. No pet runtime is needed.
+The launcher shows an animated 3D Neubie built from separate layers (antenna,
+head, both arms, both legs, body) with a live glowing face drawn in SVG.
+
+- **Faces** - neutral, happy, wink, love, surprised, sad, oops, think, sleepy,
+  talking and curious. He blinks and his eyes and head follow the mouse.
+- **Reactions** - the existing `react()` calls in `neu-widget.js` drive him.
+  Hover greets with a hop and wave, opening chat is a hop, answers get a nod,
+  thumbs-up is a cheer with heart eyes, thumbs-down droops with a sad face,
+  closing waves goodbye. Waiting for an answer shows a thinking pose.
+- **Idle** - every 14 to 26 seconds he waves and says a short line, looks around,
+  taps a foot, stretches or dances. After 60 seconds without mouse movement he
+  dozes off and wakes when the mouse moves.
+- Reduced-motion preferences stop all movement but keep expressions.
+
+Files, all loaded by `neu-widget.js` from beside itself (host pages need no change):
+
+- `neubie-rig.css` - rig layout, poses and keyframes
+- `neubie-motion.js` - builds the rig, drives faces, idle routines and sleep
+- `assets/neubie/neubie-l-*.png` - the seven layer images
+
+Deploy them next to `neu-widget.js`. If any of them fails to load, the classic
+SVG mascot (logo face with SVG body) stays in place, so the widget never shows a
+broken launcher. To force the classic mascot:
+
+```html
+<script>
+  window.NeuWidgetConfig = { mascot: 'svg' };
+</script>
+```
+
+The header avatar still uses `assets/neubie-logo-head.png`.

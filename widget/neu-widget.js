@@ -45,6 +45,9 @@
     faqs: Array.from(quickQuestionLabels.keys()),
     networkErrorMessage: "Couldn't reach Neu right now. Check your connection and try again.",
     supportUrl: 'https://neu.edu.ph/main/contact-us',
+    // 'rig' = animated 3D Neubie (neubie-rig.css + neubie-motion.js + assets/neubie/).
+    // 'svg' = the classic SVG mascot. The classic one also stays if the rig fails to load.
+    mascot: 'rig',
 
     // Limits. maxQueryChars must not exceed MAX_QUERY_CHARS in query_lambda.py.
     maxQueryChars: 500,
@@ -99,7 +102,8 @@
    * ------------------------------------------------------------------ */
 
   // Resolve assets beside this script so the widget works on other host pages.
-  const mascotHeadUrl = new URL('assets/neubie-logo-head.png', document.currentScript?.src || document.baseURI).href;
+  const widgetScriptUrl = document.currentScript?.src || document.baseURI;
+  const mascotHeadUrl = new URL('assets/neubie-logo-head.png', widgetScriptUrl).href;
   const ROBOT_SVG = `
     <svg class="neu-mascot" viewBox="0 0 140 184" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
       <defs>
@@ -286,6 +290,51 @@
       .replace(/'/g, '&#39;');
   }
 
+  /* Restored verbatim from e84a721^ - commit e84a721 (markdown link fixes)
+     removed these four helpers by accident, which made init() throw. */
+
+  /** Random per-page-load ID that groups one visitor's ratings. Kept in memory only. */
+  function createSessionId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
+
+  function sanitizeUserInput(text) {
+    return String(text).replace(CONTROL_CHARS, '').trim();
+  }
+
+  /** Unique, trimmed, length-capped filenames from an untrusted `sources` value. */
+  function extractSourceNames(sources) {
+    if (!Array.isArray(sources)) return [];
+    const names = [];
+    for (const source of sources) {
+      const name =
+        source && typeof source.filename === 'string'
+          ? source.filename.replace(CONTROL_CHARS, '').trim().slice(0, MAX_SOURCE_NAME_CHARS)
+          : '';
+      if (name && !names.includes(name)) names.push(name);
+      if (names.length >= MAX_SOURCES) break;
+    }
+    return names;
+  }
+
+  /** Picks a user-facing message for a failed HTTP response. */
+  function describeHttpError(status, data) {
+    if (status === 429) {
+      return 'Neu is getting a lot of questions right now. Please try again in a moment.';
+    }
+    const serverMessage = data && typeof data.error === 'string' ? data.error : '';
+    if (status >= 400 && status < 500 && serverMessage && serverMessage.length <= MAX_SERVER_ERROR_CHARS) {
+      return serverMessage;
+    }
+    return `Something went wrong (${status}). Try again in a moment.`;
+  }
+
   
     /**
      * Minimal formatting:
@@ -458,12 +507,67 @@
     /* ---------- Open / close ---------- */
 
     let reactionTimer;
+    let rig = null; // animated Neubie, once loaded (see mountRig)
+    // Rig names differ only where the meaning does: a thumbs-up is a "like".
+    const RIG_REACTIONS = { celebrate: 'like' };
     function react(kind, duration = 1600) {
       clearTimeout(reactionTimer);
       root.setAttribute('data-neu-reaction', kind);
       if (duration) reactionTimer = setTimeout(() => root.setAttribute('data-neu-reaction', 'idle'), duration);
+      if (rig && kind !== 'idle') rig.react(RIG_REACTIONS[kind] || kind);
     }
     root.setAttribute('data-neu-reaction', 'idle');
+
+    /* ---------- Animated mascot (optional, falls back to the SVG) ---------- */
+
+    // Optional extra: any failure here leaves the classic mascot and never
+    // stops the rest of the widget from starting.
+    const keepClassic = () => window.console?.warn?.('[Ask Neu] Animated Neubie unavailable; using the classic mascot.');
+    function mountRig() {
+      if (config.mascot !== 'rig') return;
+      if (!document.head || typeof document.createElement !== 'function' ||
+          typeof document.querySelectorAll !== 'function') return;
+      const cssUrl = new URL('neubie-rig.css', widgetScriptUrl).href;
+      const jsUrl = new URL('neubie-motion.js', widgetScriptUrl).href;
+
+      const start = () => {
+        if (!window.NeubieMotion) return keepClassic();
+        try {
+          rig = window.NeubieMotion.attach(root, {
+            assetBase: new URL('assets/neubie/', widgetScriptUrl).href,
+            feedbackReactions: false, // the rating buttons below already call react()
+            onFail: () => { rig = null; keepClassic(); },
+          });
+        } catch (error) {
+          rig = null;
+          keepClassic();
+        }
+      };
+      const loadScript = () => {
+        if (window.NeubieMotion) return start();
+        const script = document.createElement('script');
+        script.src = jsUrl;
+        script.async = true;
+        script.onload = start;
+        script.onerror = keepClassic;
+        document.head.appendChild(script);
+      };
+      // Styles first, so the rig never appears unstyled.
+      const existing = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).some((link) => link.href === cssUrl);
+      if (existing) return loadScript();
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = cssUrl;
+      link.onload = loadScript;
+      link.onerror = keepClassic;
+      document.head.appendChild(link);
+    }
+    try {
+      mountRig();
+    } catch (error) {
+      rig = null;
+      keepClassic();
+    }
 
     function setOpen(isOpen) {
       react(isOpen ? 'hello' : 'goodbye');

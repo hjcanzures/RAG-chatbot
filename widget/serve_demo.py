@@ -10,6 +10,13 @@ ASSETS = {"/": "/demo.html", "/demo.html": "/demo.html",
           "/demo-neubg.html": "/demo-neubg.html", "/widget/demo-neubg.html": "/demo-neubg.html",
           "/neu-widget.js": "/neu-widget.js", "/neu-widget.css": "/neu-widget.css",
           "/assets/neubie-logo-head.png": "/assets/neubie-logo-head.png"}
+# Animated Neubie: loaded by neu-widget.js from beside itself.
+RIG_FILES = ["/neubie-rig.css", "/neubie-motion.js"] + [
+    f"/assets/neubie/neubie-l-{part}.png"
+    for part in ("antenna", "head", "body", "arm-left", "arm-right", "leg-left", "leg-right")]
+ASSETS.update({path: path for path in RIG_FILES})
+WIDGET_PREFIXED = {"/widget" + path for path in
+                   ("/neu-widget.js", "/neu-widget.css", "/assets/neubie-logo-head.png", *RIG_FILES)}
 
 
 class DemoHandler(SimpleHTTPRequestHandler):
@@ -21,7 +28,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
         if route in ASSETS:
             self.directory = str(ROOT)
             self.path = ASSETS[route]
-        elif route in ("/widget/neu-widget.js", "/widget/neu-widget.css", "/widget/assets/neubie-logo-head.png"):
+        elif route in WIDGET_PREFIXED:
             self.directory = str(ROOT)
             self.path = route.removeprefix("/widget")
         elif route.startswith("/front-end/"):
