@@ -1,0 +1,181 @@
+﻿chunk_id,source_document,section,chunk_index,kind,chunk_text
+sampledoc1#0,SAMPLE_doc1.docx,Section 0,0,text,SAMPLE chunk 0 of SAMPLE_doc1.docx. Filler text about topic 21.
+sampledoc1#1,SAMPLE_doc1.docx,Section 1,1,text,SAMPLE chunk 1 of SAMPLE_doc1.docx. Filler text about topic 10. Answer: phrase-SAMPLE-Q16.
+sampledoc1#2,SAMPLE_doc1.docx,Section 2,2,text,SAMPLE chunk 2 of SAMPLE_doc1.docx. Filler text about topic 26.
+sampledoc1#3,SAMPLE_doc1.docx,Section 3,3,text,SAMPLE chunk 3 of SAMPLE_doc1.docx. Filler text about topic 4.
+sampledoc1#4,SAMPLE_doc1.docx,Section 4,4,text,SAMPLE chunk 4 of SAMPLE_doc1.docx. Filler text about topic 5.
+sampledoc1#5,SAMPLE_doc1.docx,Section 5,5,text,SAMPLE chunk 5 of SAMPLE_doc1.docx. Filler text about topic 35.
+sampledoc1#6,SAMPLE_doc1.docx,Section 6,6,text,SAMPLE chunk 6 of SAMPLE_doc1.docx. Filler text about topic 7.
+sampledoc1#7,SAMPLE_doc1.docx,Section 7,7,text,SAMPLE chunk 7 of SAMPLE_doc1.docx. Filler text about topic 24.
+sampledoc1#8,SAMPLE_doc1.docx,Section 8,8,text,SAMPLE chunk 8 of SAMPLE_doc1.docx. Filler text about topic 38.
+sampledoc1#9,SAMPLE_doc1.docx,Section 9,9,text,SAMPLE chunk 9 of SAMPLE_doc1.docx. Filler text about topic 4.
+sampledoc1#10,SAMPLE_doc1.docx,Section 10,10,text,SAMPLE chunk 10 of SAMPLE_doc1.docx. Filler text about topic 33.
+sampledoc1#11,SAMPLE_doc1.docx,Section 11,11,text,SAMPLE chunk 11 of SAMPLE_doc1.docx. Filler text about topic 14.
+sampledoc1#12,SAMPLE_doc1.docx,Section 12,12,text,SAMPLE chunk 12 of SAMPLE_doc1.docx. Filler text about topic 3.
+sampledoc1#13,SAMPLE_doc1.docx,Section 13,13,text,SAMPLE chunk 13 of SAMPLE_doc1.docx. Filler text about topic 6.
+sampledoc1#14,SAMPLE_doc1.docx,Section 14,14,text,SAMPLE chunk 14 of SAMPLE_doc1.docx. Filler text about topic 28.
+sampledoc1#15,SAMPLE_doc1.docx,Section 15,15,text,SAMPLE chunk 15 of SAMPLE_doc1.docx. Filler text about topic 27.
+sampledoc1#16,SAMPLE_doc1.docx,Section 16,16,text,SAMPLE chunk 16 of SAMPLE_doc1.docx. Filler text about topic 5.
+sampledoc1#17,SAMPLE_doc1.docx,Section 17,17,text,SAMPLE chunk 17 of SAMPLE_doc1.docx. Filler text about topic 16.
+sampledoc1#18,SAMPLE_doc1.docx,Section 18,18,text,SAMPLE chunk 18 of SAMPLE_doc1.docx. Filler text about topic 6.
+sampledoc1#19,SAMPLE_doc1.docx,Section 19,19,text,SAMPLE chunk 19 of SAMPLE_doc1.docx. Filler text about topic 36.
+sampledoc1#20,SAMPLE_doc1.docx,Section 20,20,text,SAMPLE chunk 20 of SAMPLE_doc1.docx. Filler text about topic 28. Answer: phrase-SAMPLE-Q04. Answer: phrase-SAMPLE-Q29.
+sampledoc1#21,SAMPLE_doc1.docx,Section 21,21,text,SAMPLE chunk 21 of SAMPLE_doc1.docx. Filler text about topic 4. Answer: phrase-SAMPLE-Q11.
+sampledoc1#22,SAMPLE_doc1.docx,Section 22,22,text,SAMPLE chunk 22 of SAMPLE_doc1.docx. Filler text about topic 37. Answer: phrase-SAMPLE-Q05.
+sampledoc1#23,SAMPLE_doc1.docx,Section 23,23,text,SAMPLE chunk 23 of SAMPLE_doc1.docx. Filler text about topic 8. Answer: phrase-SAMPLE-Q16. Answer: phrase-SAMPLE-Q25.
+sampledoc1#24,SAMPLE_doc1.docx,Section 24,24,text,SAMPLE chunk 24 of SAMPLE_doc1.docx. Filler text about topic 15.
+sampledoc1#25,SAMPLE_doc1.docx,Section 25,25,text,SAMPLE chunk 25 of SAMPLE_doc1.docx. Filler text about topic 38.
+sampledoc1#26,SAMPLE_doc1.docx,Section 26,26,text,SAMPLE chunk 26 of SAMPLE_doc1.docx. Filler text about topic 4. Answer: phrase-SAMPLE-Q01.
+sampledoc1#27,SAMPLE_doc1.docx,Section 27,27,text,SAMPLE chunk 27 of SAMPLE_doc1.docx. Filler text about topic 37.
+sampledoc1#28,SAMPLE_doc1.docx,Section 28,28,text,SAMPLE chunk 28 of SAMPLE_doc1.docx. Filler text about topic 38.
+sampledoc1#29,SAMPLE_doc1.docx,Section 29,29,text,SAMPLE chunk 29 of SAMPLE_doc1.docx. Filler text about topic 26.
+sampledoc2#0,SAMPLE_doc2.docx,Section 0,0,text,SAMPLE chunk 0 of SAMPLE_doc2.docx. Filler text about topic 4.
+sampledoc2#1,SAMPLE_doc2.docx,Section 1,1,text,SAMPLE chunk 1 of SAMPLE_doc2.docx. Filler text about topic 15.
+sampledoc2#2,SAMPLE_doc2.docx,Section 2,2,text,SAMPLE chunk 2 of SAMPLE_doc2.docx. Filler text about topic 3.
+sampledoc2#3,SAMPLE_doc2.docx,Section 3,3,text,SAMPLE chunk 3 of SAMPLE_doc2.docx. Filler text about topic 36.
+sampledoc2#4,SAMPLE_doc2.docx,Section 4,4,text,SAMPLE chunk 4 of SAMPLE_doc2.docx. Filler text about topic 9.
+sampledoc2#5,SAMPLE_doc2.docx,Section 5,5,text,SAMPLE chunk 5 of SAMPLE_doc2.docx. Filler text about topic 19. Answer: phrase-SAMPLE-Q09.
+sampledoc2#6,SAMPLE_doc2.docx,Section 6,6,text,SAMPLE chunk 6 of SAMPLE_doc2.docx. Filler text about topic 27. Answer: phrase-SAMPLE-Q02.
+sampledoc2#7,SAMPLE_doc2.docx,Section 7,7,text,SAMPLE chunk 7 of SAMPLE_doc2.docx. Filler text about topic 10.
+sampledoc2#8,SAMPLE_doc2.docx,Section 8,8,text,SAMPLE chunk 8 of SAMPLE_doc2.docx. Filler text about topic 35.
+sampledoc2#9,SAMPLE_doc2.docx,Section 9,9,text,SAMPLE chunk 9 of SAMPLE_doc2.docx. Filler text about topic 8.
+sampledoc2#10,SAMPLE_doc2.docx,Section 10,10,text,SAMPLE chunk 10 of SAMPLE_doc2.docx. Filler text about topic 37. Answer: phrase-SAMPLE-Q15.
+sampledoc2#11,SAMPLE_doc2.docx,Section 11,11,text,SAMPLE chunk 11 of SAMPLE_doc2.docx. Filler text about topic 20. Answer: phrase-SAMPLE-Q10.
+sampledoc2#12,SAMPLE_doc2.docx,Section 12,12,text,SAMPLE chunk 12 of SAMPLE_doc2.docx. Filler text about topic 36.
+sampledoc2#13,SAMPLE_doc2.docx,Section 13,13,text,SAMPLE chunk 13 of SAMPLE_doc2.docx. Filler text about topic 12.
+sampledoc2#14,SAMPLE_doc2.docx,Section 14,14,text,SAMPLE chunk 14 of SAMPLE_doc2.docx. Filler text about topic 7.
+sampledoc2#15,SAMPLE_doc2.docx,Section 15,15,text,SAMPLE chunk 15 of SAMPLE_doc2.docx. Filler text about topic 38.
+sampledoc2#16,SAMPLE_doc2.docx,Section 16,16,text,SAMPLE chunk 16 of SAMPLE_doc2.docx. Filler text about topic 37.
+sampledoc2#17,SAMPLE_doc2.docx,Section 17,17,text,SAMPLE chunk 17 of SAMPLE_doc2.docx. Filler text about topic 13.
+sampledoc2#18,SAMPLE_doc2.docx,Section 18,18,text,SAMPLE chunk 18 of SAMPLE_doc2.docx. Filler text about topic 24.
+sampledoc2#19,SAMPLE_doc2.docx,Section 19,19,text,SAMPLE chunk 19 of SAMPLE_doc2.docx. Filler text about topic 7.
+sampledoc2#20,SAMPLE_doc2.docx,Section 20,20,text,SAMPLE chunk 20 of SAMPLE_doc2.docx. Filler text about topic 36. Answer: phrase-SAMPLE-Q19.
+sampledoc2#21,SAMPLE_doc2.docx,Section 21,21,text,SAMPLE chunk 21 of SAMPLE_doc2.docx. Filler text about topic 5.
+sampledoc2#22,SAMPLE_doc2.docx,Section 22,22,text,SAMPLE chunk 22 of SAMPLE_doc2.docx. Filler text about topic 37. Answer: phrase-SAMPLE-Q13.
+sampledoc2#23,SAMPLE_doc2.docx,Section 23,23,text,SAMPLE chunk 23 of SAMPLE_doc2.docx. Filler text about topic 4.
+sampledoc2#24,SAMPLE_doc2.docx,Section 24,24,text,SAMPLE chunk 24 of SAMPLE_doc2.docx. Filler text about topic 40.
+sampledoc2#25,SAMPLE_doc2.docx,Section 25,25,text,SAMPLE chunk 25 of SAMPLE_doc2.docx. Filler text about topic 14. Answer: phrase-SAMPLE-Q14.
+sampledoc2#26,SAMPLE_doc2.docx,Section 26,26,text,SAMPLE chunk 26 of SAMPLE_doc2.docx. Filler text about topic 32.
+sampledoc2#27,SAMPLE_doc2.docx,Section 27,27,text,SAMPLE chunk 27 of SAMPLE_doc2.docx. Filler text about topic 35. Answer: phrase-SAMPLE-Q03.
+sampledoc2#28,SAMPLE_doc2.docx,Section 28,28,text,SAMPLE chunk 28 of SAMPLE_doc2.docx. Filler text about topic 28.
+sampledoc2#29,SAMPLE_doc2.docx,Section 29,29,text,SAMPLE chunk 29 of SAMPLE_doc2.docx. Filler text about topic 21. Answer: phrase-SAMPLE-Q21.
+sampledoc3#0,SAMPLE_doc3.docx,Section 0,0,text,SAMPLE chunk 0 of SAMPLE_doc3.docx. Filler text about topic 30.
+sampledoc3#1,SAMPLE_doc3.docx,Section 1,1,text,SAMPLE chunk 1 of SAMPLE_doc3.docx. Filler text about topic 38. Answer: phrase-SAMPLE-Q25.
+sampledoc3#2,SAMPLE_doc3.docx,Section 2,2,text,SAMPLE chunk 2 of SAMPLE_doc3.docx. Filler text about topic 30.
+sampledoc3#3,SAMPLE_doc3.docx,Section 3,3,text,SAMPLE chunk 3 of SAMPLE_doc3.docx. Filler text about topic 24.
+sampledoc3#4,SAMPLE_doc3.docx,Section 4,4,text,SAMPLE chunk 4 of SAMPLE_doc3.docx. Filler text about topic 20. Answer: phrase-SAMPLE-Q22.
+sampledoc3#5,SAMPLE_doc3.docx,Section 5,5,text,SAMPLE chunk 5 of SAMPLE_doc3.docx. Filler text about topic 16. Answer: phrase-SAMPLE-Q29.
+sampledoc3#6,SAMPLE_doc3.docx,Section 6,6,text,SAMPLE chunk 6 of SAMPLE_doc3.docx. Filler text about topic 12. Answer: phrase-SAMPLE-Q12.
+sampledoc3#7,SAMPLE_doc3.docx,Section 7,7,text,SAMPLE chunk 7 of SAMPLE_doc3.docx. Filler text about topic 16. Answer: phrase-SAMPLE-Q16.
+sampledoc3#8,SAMPLE_doc3.docx,Section 8,8,text,SAMPLE chunk 8 of SAMPLE_doc3.docx. Filler text about topic 6.
+sampledoc3#9,SAMPLE_doc3.docx,Section 9,9,text,SAMPLE chunk 9 of SAMPLE_doc3.docx. Filler text about topic 37.
+sampledoc3#10,SAMPLE_doc3.docx,Section 10,10,text,SAMPLE chunk 10 of SAMPLE_doc3.docx. Filler text about topic 20.
+sampledoc3#11,SAMPLE_doc3.docx,Section 11,11,text,SAMPLE chunk 11 of SAMPLE_doc3.docx. Filler text about topic 34.
+sampledoc3#12,SAMPLE_doc3.docx,Section 12,12,text,SAMPLE chunk 12 of SAMPLE_doc3.docx. Filler text about topic 32.
+sampledoc3#13,SAMPLE_doc3.docx,Section 13,13,text,SAMPLE chunk 13 of SAMPLE_doc3.docx. Filler text about topic 22.
+sampledoc3#14,SAMPLE_doc3.docx,Section 14,14,text,SAMPLE chunk 14 of SAMPLE_doc3.docx. Filler text about topic 29.
+sampledoc3#15,SAMPLE_doc3.docx,Section 15,15,text,SAMPLE chunk 15 of SAMPLE_doc3.docx. Filler text about topic 19.
+sampledoc3#16,SAMPLE_doc3.docx,Section 16,16,text,SAMPLE chunk 16 of SAMPLE_doc3.docx. Filler text about topic 39.
+sampledoc3#17,SAMPLE_doc3.docx,Section 17,17,text,SAMPLE chunk 17 of SAMPLE_doc3.docx. Filler text about topic 5.
+sampledoc3#18,SAMPLE_doc3.docx,Section 18,18,text,SAMPLE chunk 18 of SAMPLE_doc3.docx. Filler text about topic 8. Answer: phrase-SAMPLE-Q14.
+sampledoc3#19,SAMPLE_doc3.docx,Section 19,19,text,SAMPLE chunk 19 of SAMPLE_doc3.docx. Filler text about topic 33. Answer: phrase-SAMPLE-Q20. Answer: phrase-SAMPLE-Q26.
+sampledoc3#20,SAMPLE_doc3.docx,Section 20,20,text,SAMPLE chunk 20 of SAMPLE_doc3.docx. Filler text about topic 27.
+sampledoc3#21,SAMPLE_doc3.docx,Section 21,21,text,SAMPLE chunk 21 of SAMPLE_doc3.docx. Filler text about topic 11. Answer: phrase-SAMPLE-Q25.
+sampledoc3#22,SAMPLE_doc3.docx,Section 22,22,text,SAMPLE chunk 22 of SAMPLE_doc3.docx. Filler text about topic 22.
+sampledoc3#23,SAMPLE_doc3.docx,Section 23,23,text,SAMPLE chunk 23 of SAMPLE_doc3.docx. Filler text about topic 10.
+sampledoc3#24,SAMPLE_doc3.docx,Section 24,24,text,SAMPLE chunk 24 of SAMPLE_doc3.docx. Filler text about topic 32.
+sampledoc3#25,SAMPLE_doc3.docx,Section 25,25,text,SAMPLE chunk 25 of SAMPLE_doc3.docx. Filler text about topic 27.
+sampledoc3#26,SAMPLE_doc3.docx,Section 26,26,text,SAMPLE chunk 26 of SAMPLE_doc3.docx. Filler text about topic 3.
+sampledoc3#27,SAMPLE_doc3.docx,Section 27,27,text,SAMPLE chunk 27 of SAMPLE_doc3.docx. Filler text about topic 5.
+sampledoc3#28,SAMPLE_doc3.docx,Section 28,28,text,SAMPLE chunk 28 of SAMPLE_doc3.docx. Filler text about topic 36.
+sampledoc3#29,SAMPLE_doc3.docx,Section 29,29,text,SAMPLE chunk 29 of SAMPLE_doc3.docx. Filler text about topic 37.
+sampledoc4#0,SAMPLE_doc4.docx,Section 0,0,text,SAMPLE chunk 0 of SAMPLE_doc4.docx. Filler text about topic 21.
+sampledoc4#1,SAMPLE_doc4.docx,Section 1,1,text,SAMPLE chunk 1 of SAMPLE_doc4.docx. Filler text about topic 22.
+sampledoc4#2,SAMPLE_doc4.docx,Section 2,2,text,SAMPLE chunk 2 of SAMPLE_doc4.docx. Filler text about topic 23.
+sampledoc4#3,SAMPLE_doc4.docx,Section 3,3,text,SAMPLE chunk 3 of SAMPLE_doc4.docx. Filler text about topic 39. Answer: phrase-SAMPLE-Q04.
+sampledoc4#4,SAMPLE_doc4.docx,Section 4,4,text,SAMPLE chunk 4 of SAMPLE_doc4.docx. Filler text about topic 32.
+sampledoc4#5,SAMPLE_doc4.docx,Section 5,5,text,SAMPLE chunk 5 of SAMPLE_doc4.docx. Filler text about topic 38. Answer: phrase-SAMPLE-Q22.
+sampledoc4#6,SAMPLE_doc4.docx,Section 6,6,text,SAMPLE chunk 6 of SAMPLE_doc4.docx. Filler text about topic 30.
+sampledoc4#7,SAMPLE_doc4.docx,Section 7,7,text,SAMPLE chunk 7 of SAMPLE_doc4.docx. Filler text about topic 5.
+sampledoc4#8,SAMPLE_doc4.docx,Section 8,8,text,SAMPLE chunk 8 of SAMPLE_doc4.docx. Filler text about topic 6.
+sampledoc4#9,SAMPLE_doc4.docx,Section 9,9,text,SAMPLE chunk 9 of SAMPLE_doc4.docx. Filler text about topic 18.
+sampledoc4#10,SAMPLE_doc4.docx,Section 10,10,text,SAMPLE chunk 10 of SAMPLE_doc4.docx. Filler text about topic 31.
+sampledoc4#11,SAMPLE_doc4.docx,Section 11,11,text,SAMPLE chunk 11 of SAMPLE_doc4.docx. Filler text about topic 5. Answer: phrase-SAMPLE-Q05.
+sampledoc4#12,SAMPLE_doc4.docx,Section 12,12,text,SAMPLE chunk 12 of SAMPLE_doc4.docx. Filler text about topic 4.
+sampledoc4#13,SAMPLE_doc4.docx,Section 13,13,text,SAMPLE chunk 13 of SAMPLE_doc4.docx. Filler text about topic 20. Answer: phrase-SAMPLE-Q24.
+sampledoc4#14,SAMPLE_doc4.docx,Section 14,14,text,SAMPLE chunk 14 of SAMPLE_doc4.docx. Filler text about topic 37.
+sampledoc4#15,SAMPLE_doc4.docx,Section 15,15,text,SAMPLE chunk 15 of SAMPLE_doc4.docx. Filler text about topic 29.
+sampledoc4#16,SAMPLE_doc4.docx,Section 16,16,text,SAMPLE chunk 16 of SAMPLE_doc4.docx. Filler text about topic 19. Answer: phrase-SAMPLE-Q09.
+sampledoc4#17,SAMPLE_doc4.docx,Section 17,17,text,SAMPLE chunk 17 of SAMPLE_doc4.docx. Filler text about topic 25.
+sampledoc4#18,SAMPLE_doc4.docx,Section 18,18,text,SAMPLE chunk 18 of SAMPLE_doc4.docx. Filler text about topic 23.
+sampledoc4#19,SAMPLE_doc4.docx,Section 19,19,text,SAMPLE chunk 19 of SAMPLE_doc4.docx. Filler text about topic 2. Answer: phrase-SAMPLE-Q17.
+sampledoc4#20,SAMPLE_doc4.docx,Section 20,20,text,SAMPLE chunk 20 of SAMPLE_doc4.docx. Filler text about topic 30. Answer: phrase-SAMPLE-Q26.
+sampledoc4#21,SAMPLE_doc4.docx,Section 21,21,text,SAMPLE chunk 21 of SAMPLE_doc4.docx. Filler text about topic 23. Answer: phrase-SAMPLE-Q06.
+sampledoc4#22,SAMPLE_doc4.docx,Section 22,22,text,SAMPLE chunk 22 of SAMPLE_doc4.docx. Filler text about topic 11. Answer: phrase-SAMPLE-Q07.
+sampledoc4#23,SAMPLE_doc4.docx,Section 23,23,text,SAMPLE chunk 23 of SAMPLE_doc4.docx. Filler text about topic 40.
+sampledoc4#24,SAMPLE_doc4.docx,Section 24,24,text,SAMPLE chunk 24 of SAMPLE_doc4.docx. Filler text about topic 8.
+sampledoc4#25,SAMPLE_doc4.docx,Section 25,25,text,SAMPLE chunk 25 of SAMPLE_doc4.docx. Filler text about topic 32.
+sampledoc4#26,SAMPLE_doc4.docx,Section 26,26,text,SAMPLE chunk 26 of SAMPLE_doc4.docx. Filler text about topic 4. Answer: phrase-SAMPLE-Q18.
+sampledoc4#27,SAMPLE_doc4.docx,Section 27,27,text,SAMPLE chunk 27 of SAMPLE_doc4.docx. Filler text about topic 14.
+sampledoc4#28,SAMPLE_doc4.docx,Section 28,28,text,SAMPLE chunk 28 of SAMPLE_doc4.docx. Filler text about topic 19.
+sampledoc4#29,SAMPLE_doc4.docx,Section 29,29,text,SAMPLE chunk 29 of SAMPLE_doc4.docx. Filler text about topic 9.
+sampledoc5#0,SAMPLE_doc5.docx,Section 0,0,text,SAMPLE chunk 0 of SAMPLE_doc5.docx. Filler text about topic 16.
+sampledoc5#1,SAMPLE_doc5.docx,Section 1,1,text,SAMPLE chunk 1 of SAMPLE_doc5.docx. Filler text about topic 26.
+sampledoc5#2,SAMPLE_doc5.docx,Section 2,2,text,SAMPLE chunk 2 of SAMPLE_doc5.docx. Filler text about topic 26.
+sampledoc5#3,SAMPLE_doc5.docx,Section 3,3,text,SAMPLE chunk 3 of SAMPLE_doc5.docx. Filler text about topic 32.
+sampledoc5#4,SAMPLE_doc5.docx,Section 4,4,text,SAMPLE chunk 4 of SAMPLE_doc5.docx. Filler text about topic 6.
+sampledoc5#5,SAMPLE_doc5.docx,Section 5,5,text,SAMPLE chunk 5 of SAMPLE_doc5.docx. Filler text about topic 11.
+sampledoc5#6,SAMPLE_doc5.docx,Section 6,6,text,SAMPLE chunk 6 of SAMPLE_doc5.docx. Filler text about topic 29.
+sampledoc5#7,SAMPLE_doc5.docx,Section 7,7,text,SAMPLE chunk 7 of SAMPLE_doc5.docx. Filler text about topic 26. Answer: phrase-SAMPLE-Q21.
+sampledoc5#8,SAMPLE_doc5.docx,Section 8,8,text,SAMPLE chunk 8 of SAMPLE_doc5.docx. Filler text about topic 36.
+sampledoc5#9,SAMPLE_doc5.docx,Section 9,9,text,SAMPLE chunk 9 of SAMPLE_doc5.docx. Filler text about topic 18. Answer: phrase-SAMPLE-Q08.
+sampledoc5#10,SAMPLE_doc5.docx,Section 10,10,text,SAMPLE chunk 10 of SAMPLE_doc5.docx. Filler text about topic 9.
+sampledoc5#11,SAMPLE_doc5.docx,Section 11,11,text,SAMPLE chunk 11 of SAMPLE_doc5.docx. Filler text about topic 28.
+sampledoc5#12,SAMPLE_doc5.docx,Section 12,12,text,SAMPLE chunk 12 of SAMPLE_doc5.docx. Filler text about topic 36.
+sampledoc5#13,SAMPLE_doc5.docx,Section 13,13,text,SAMPLE chunk 13 of SAMPLE_doc5.docx. Filler text about topic 18.
+sampledoc5#14,SAMPLE_doc5.docx,Section 14,14,text,SAMPLE chunk 14 of SAMPLE_doc5.docx. Filler text about topic 27.
+sampledoc5#15,SAMPLE_doc5.docx,Section 15,15,text,SAMPLE chunk 15 of SAMPLE_doc5.docx. Filler text about topic 23. Answer: phrase-SAMPLE-Q13.
+sampledoc5#16,SAMPLE_doc5.docx,Section 16,16,text,SAMPLE chunk 16 of SAMPLE_doc5.docx. Filler text about topic 25. Answer: phrase-SAMPLE-Q03.
+sampledoc5#17,SAMPLE_doc5.docx,Section 17,17,text,SAMPLE chunk 17 of SAMPLE_doc5.docx. Filler text about topic 15.
+sampledoc5#18,SAMPLE_doc5.docx,Section 18,18,text,SAMPLE chunk 18 of SAMPLE_doc5.docx. Filler text about topic 10.
+sampledoc5#19,SAMPLE_doc5.docx,Section 19,19,text,SAMPLE chunk 19 of SAMPLE_doc5.docx. Filler text about topic 6.
+sampledoc5#20,SAMPLE_doc5.docx,Section 20,20,text,SAMPLE chunk 20 of SAMPLE_doc5.docx. Filler text about topic 12.
+sampledoc5#21,SAMPLE_doc5.docx,Section 21,21,text,SAMPLE chunk 21 of SAMPLE_doc5.docx. Filler text about topic 10. Answer: phrase-SAMPLE-Q27.
+sampledoc5#22,SAMPLE_doc5.docx,Section 22,22,text,SAMPLE chunk 22 of SAMPLE_doc5.docx. Filler text about topic 15.
+sampledoc5#23,SAMPLE_doc5.docx,Section 23,23,text,SAMPLE chunk 23 of SAMPLE_doc5.docx. Filler text about topic 15.
+sampledoc5#24,SAMPLE_doc5.docx,Section 24,24,text,SAMPLE chunk 24 of SAMPLE_doc5.docx. Filler text about topic 1.
+sampledoc5#25,SAMPLE_doc5.docx,Section 25,25,text,SAMPLE chunk 25 of SAMPLE_doc5.docx. Filler text about topic 32.
+sampledoc5#26,SAMPLE_doc5.docx,Section 26,26,text,SAMPLE chunk 26 of SAMPLE_doc5.docx. Filler text about topic 38.
+sampledoc5#27,SAMPLE_doc5.docx,Section 27,27,text,SAMPLE chunk 27 of SAMPLE_doc5.docx. Filler text about topic 12.
+sampledoc5#28,SAMPLE_doc5.docx,Section 28,28,text,SAMPLE chunk 28 of SAMPLE_doc5.docx. Filler text about topic 17.
+sampledoc5#29,SAMPLE_doc5.docx,Section 29,29,text,SAMPLE chunk 29 of SAMPLE_doc5.docx. Filler text about topic 19.
+sampledoc6#0,SAMPLE_doc6.docx,Section 0,0,text,SAMPLE chunk 0 of SAMPLE_doc6.docx. Filler text about topic 1.
+sampledoc6#1,SAMPLE_doc6.docx,Section 1,1,text,SAMPLE chunk 1 of SAMPLE_doc6.docx. Filler text about topic 10.
+sampledoc6#2,SAMPLE_doc6.docx,Section 2,2,text,SAMPLE chunk 2 of SAMPLE_doc6.docx. Filler text about topic 27.
+sampledoc6#3,SAMPLE_doc6.docx,Section 3,3,text,SAMPLE chunk 3 of SAMPLE_doc6.docx. Filler text about topic 35. Answer: phrase-SAMPLE-Q28.
+sampledoc6#4,SAMPLE_doc6.docx,Section 4,4,text,SAMPLE chunk 4 of SAMPLE_doc6.docx. Filler text about topic 24.
+sampledoc6#5,SAMPLE_doc6.docx,Section 5,5,text,SAMPLE chunk 5 of SAMPLE_doc6.docx. Filler text about topic 40.
+sampledoc6#6,SAMPLE_doc6.docx,Section 6,6,text,SAMPLE chunk 6 of SAMPLE_doc6.docx. Filler text about topic 37.
+sampledoc6#7,SAMPLE_doc6.docx,Section 7,7,text,SAMPLE chunk 7 of SAMPLE_doc6.docx. Filler text about topic 21.
+sampledoc6#8,SAMPLE_doc6.docx,Section 8,8,text,SAMPLE chunk 8 of SAMPLE_doc6.docx. Filler text about topic 9.
+sampledoc6#9,SAMPLE_doc6.docx,Section 9,9,text,SAMPLE chunk 9 of SAMPLE_doc6.docx. Filler text about topic 33. Answer: phrase-SAMPLE-Q30.
+sampledoc6#10,SAMPLE_doc6.docx,Section 10,10,text,SAMPLE chunk 10 of SAMPLE_doc6.docx. Filler text about topic 40. Answer: phrase-SAMPLE-Q17.
+sampledoc6#11,SAMPLE_doc6.docx,Section 11,11,text,SAMPLE chunk 11 of SAMPLE_doc6.docx. Filler text about topic 4. Answer: phrase-SAMPLE-Q19. Answer: phrase-SAMPLE-Q23.
+sampledoc6#12,SAMPLE_doc6.docx,Section 12,12,text,SAMPLE chunk 12 of SAMPLE_doc6.docx. Filler text about topic 30.
+sampledoc6#13,SAMPLE_doc6.docx,Section 13,13,text,SAMPLE chunk 13 of SAMPLE_doc6.docx. Filler text about topic 36.
+sampledoc6#14,SAMPLE_doc6.docx,Section 14,14,text,SAMPLE chunk 14 of SAMPLE_doc6.docx. Filler text about topic 26. Answer: phrase-SAMPLE-Q19.
+sampledoc6#15,SAMPLE_doc6.docx,Section 15,15,text,SAMPLE chunk 15 of SAMPLE_doc6.docx. Filler text about topic 26.
+sampledoc6#16,SAMPLE_doc6.docx,Section 16,16,text,SAMPLE chunk 16 of SAMPLE_doc6.docx. Filler text about topic 26.
+sampledoc6#17,SAMPLE_doc6.docx,Section 17,17,text,SAMPLE chunk 17 of SAMPLE_doc6.docx. Filler text about topic 26. Answer: phrase-SAMPLE-Q24.
+sampledoc6#18,SAMPLE_doc6.docx,Section 18,18,text,SAMPLE chunk 18 of SAMPLE_doc6.docx. Filler text about topic 7.
+sampledoc6#19,SAMPLE_doc6.docx,Section 19,19,text,SAMPLE chunk 19 of SAMPLE_doc6.docx. Filler text about topic 31.
+sampledoc6#20,SAMPLE_doc6.docx,Section 20,20,text,SAMPLE chunk 20 of SAMPLE_doc6.docx. Filler text about topic 26.
+sampledoc6#21,SAMPLE_doc6.docx,Section 21,21,text,SAMPLE chunk 21 of SAMPLE_doc6.docx. Filler text about topic 4.
+sampledoc6#22,SAMPLE_doc6.docx,Section 22,22,text,SAMPLE chunk 22 of SAMPLE_doc6.docx. Filler text about topic 13.
+sampledoc6#23,SAMPLE_doc6.docx,Section 23,23,text,SAMPLE chunk 23 of SAMPLE_doc6.docx. Filler text about topic 5.
+sampledoc6#24,SAMPLE_doc6.docx,Section 24,24,text,SAMPLE chunk 24 of SAMPLE_doc6.docx. Filler text about topic 14.
+sampledoc6#25,SAMPLE_doc6.docx,Section 25,25,text,SAMPLE chunk 25 of SAMPLE_doc6.docx. Filler text about topic 29.
+sampledoc6#26,SAMPLE_doc6.docx,Section 26,26,text,SAMPLE chunk 26 of SAMPLE_doc6.docx. Filler text about topic 11. Answer: phrase-SAMPLE-Q14.
+sampledoc6#27,SAMPLE_doc6.docx,Section 27,27,text,SAMPLE chunk 27 of SAMPLE_doc6.docx. Filler text about topic 8.
+sampledoc6#28,SAMPLE_doc6.docx,Section 28,28,text,SAMPLE chunk 28 of SAMPLE_doc6.docx. Filler text about topic 22.
+sampledoc6#29,SAMPLE_doc6.docx,Section 29,29,text,SAMPLE chunk 29 of SAMPLE_doc6.docx. Filler text about topic 39. Answer: phrase-SAMPLE-Q17.

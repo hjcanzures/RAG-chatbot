@@ -1,0 +1,3 @@
+sheet,items,percent_agreement,chance_agreement,cohen_kappa,interpretation,both 1,"rater1=1, rater2=0","rater1=0, rater2=1",both 0
+Labels,150,0.9067,0.5853,0.7749,substantial,37,6,8,99
+Extra relevant chunks,152,0.9145,0.8381,0.4717,moderate,7,6,7,132
