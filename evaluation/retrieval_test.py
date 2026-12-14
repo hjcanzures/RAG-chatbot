@@ -21,6 +21,17 @@ CSV columns (UTF-8, header row required):
     AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
     VECTOR_BUCKET_NAME, VECTOR_INDEX_NAME   (same values as the ingestion Lambda)
 Optional: EMBED_MODEL_ID (default cohere.embed-multilingual-v3)
+
+Outputs:
+    results_<label>.csv   one row per question, first labelled hit only (as before)
+    chunks_<label>.csv    one row per question AND retrieved chunk (rank 1..k), with
+                          the chunk ID (vector key), document, section, distance and
+                          full text. This is the input for precision/recall labelling:
+                          python precision_recall_eval.py make-sheet chunks_<label>.csv ...
+
+Optional: --dump-corpus corpus_chunks.csv also saves EVERY chunk in the index
+(key, document, section, text), so raters can search for relevant chunks that
+were not retrieved. Recall@k needs that full list of relevant chunks.
 """
 import argparse
 import csv
@@ -111,6 +122,8 @@ def main():
     parser.add_argument("csv_path")
     parser.add_argument("--k", type=int, default=5, help="how many results to retrieve")
     parser.add_argument("--label", default="run", help="name for this configuration, e.g. chunk1200")
+    parser.add_argument("--dump-corpus", metavar="CSV",
+                        help="also save every chunk in the index to this CSV (for recall labelling)")
     args = parser.parse_args()
 
     bucket = require_env("VECTOR_BUCKET_NAME")
@@ -217,6 +230,59 @@ def main():
                              r["top_doc"], r["top_section"]])
     print(f"\nSaved per-question results to {out_path}")
 
+    # ---- save EVERY retrieved chunk (rank 1..k) for precision/recall labelling
+    chunks_path = f"chunks_{args.label}.csv"
+    with open(chunks_path, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["id", "category", "question", "answerable", "expected_doc",
+                         "must_contain", "expected_answer", "rank", "chunk_id",
+                         "source_document", "section", "kind", "distance",
+                         "matches_auto_rule", "chunk_text"])
+        for r in results:
+            row = r["row"]
+            for position, hit in enumerate(r["hits"], start=1):
+                meta = hit.get("metadata", {})
+                distance = hit.get("distance")
+                writer.writerow([
+                    row["id"], row["category"], row["question"],
+                    "yes" if row["answerable"] else "no",
+                    row["expected_doc"], row["must_contain"], row.get("expected_answer", ""),
+                    position, hit.get("key", ""),
+                    clean_name(meta.get("source_document", "")), meta.get("section", ""),
+                    meta.get("kind", ""),
+                    f"{distance:.4f}" if distance is not None else "",
+                    "yes" if is_hit(row, meta) else "no",
+                    meta.get("source_text", ""),
+                ])
+    print(f"Saved every retrieved chunk (top {args.k}) to {chunks_path}")
+
+    if args.dump_corpus:
+        dump_corpus(s3vectors, bucket, index, args.dump_corpus)
+
+
+def dump_corpus(s3vectors, bucket, index, path):
+    """Write every chunk in the index (no embeddings) so raters can find ALL relevant chunks."""
+    count = 0
+    next_token = None
+    with open(path, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        writer.writerow(["chunk_id", "source_document", "section", "chunk_index", "kind", "chunk_text"])
+        while True:
+            kwargs = {"vectorBucketName": bucket, "indexName": index, "returnMetadata": True}
+            if next_token:
+                kwargs["nextToken"] = next_token
+            page = s3vectors.list_vectors(**kwargs)
+            for v in page.get("vectors", []):
+                meta = v.get("metadata") or {}
+                writer.writerow([v.get("key", ""), clean_name(meta.get("source_document", "")),
+                                 meta.get("section", ""), meta.get("chunk_index", ""),
+                                 meta.get("kind", ""), meta.get("source_text", "")])
+                count += 1
+            next_token = page.get("nextToken")
+            if not next_token:
+                break
+    print(f"Saved all {count} chunks in the index to {path}")
+
 
 if __name__ == "__main__":
     try:
@@ -226,5 +292,6 @@ if __name__ == "__main__":
         print(f"\nAWS error: {code}: {error.response['Error']['Message']}")
         if code in ("AccessDeniedException", "AccessDenied"):
             print("Your local credentials need bedrock:InvokeModel (Cohere embed) and "
-                  "s3vectors:QueryVectors + s3vectors:GetVectors on the vector index.")
+                  "s3vectors:QueryVectors + s3vectors:GetVectors on the vector index "
+                  "(and s3vectors:ListVectors if you use --dump-corpus).")
         sys.exit(1)
